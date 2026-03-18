@@ -3,7 +3,9 @@ import SwiftUI
 public struct PaymentSuccessView: View {
     public var onDone: (() -> Void)?
     
-    public init() {}
+    public init(onDone: (() -> Void)? = nil) {
+        self.onDone = onDone
+    }
     
     public var body: some View {
         VStack(spacing: 24) {

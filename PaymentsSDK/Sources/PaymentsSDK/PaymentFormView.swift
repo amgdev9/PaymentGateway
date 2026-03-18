@@ -5,11 +5,15 @@ public struct PaymentFormView: View {
     @State private var expiryDate: String = ""
     @State private var cvv: String = ""
     @State private var isProcessing: Bool = false
+    @State private var showSuccess = false
+    @State private var showError = false
     
     public var onPaymentComplete: ((Result<Void, Error>) -> Void)?
+    public var onDismiss: (() -> Void)?
     
-    public init(onPaymentComplete: ((Result<Void, Error>) -> Void)? = nil) {
+    public init(onPaymentComplete: ((Result<Void, Error>) -> Void)? = nil, onDismiss: (() -> Void)? = nil) {
         self.onPaymentComplete = onPaymentComplete
+        self.onDismiss = onDismiss
     }
     
     private var isValidCardNumber: Bool {
@@ -38,6 +42,19 @@ public struct PaymentFormView: View {
     
     public var body: some View {
         VStack(spacing: 24) {
+            HStack {
+                Button(action: { onDismiss?() }) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
+                        .background(Color(.systemGray6))
+                        .clipShape(Circle())
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 24)
+            
             headerSection
             
             VStack(spacing: 16) {
@@ -52,6 +69,16 @@ public struct PaymentFormView: View {
         }
         .padding(.top, 40)
         .background(Color(red: 0.98, green: 0.98, blue: 0.99))
+        .fullScreenCover(isPresented: $showSuccess) {
+            PaymentSuccessView(onDone: {
+                onPaymentComplete?(.success(()))
+            })
+        }
+        .fullScreenCover(isPresented: $showError) {
+            PaymentErrorView(onRetry: {
+                onPaymentComplete?(.failure(NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment failed"])))
+            })
+        }
     }
     
     private var headerSection: some View {
@@ -202,9 +229,15 @@ public struct PaymentFormView: View {
     private func performPayment() {
         isProcessing = true
         
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
             isProcessing = false
-            onPaymentComplete?(.success(()))
+            let cardNumber = cardNumber.replacingOccurrences(of: " ", with: "")
+            if cardNumber.hasSuffix("0000") {
+                showError = true
+            } else {
+                showSuccess = true
+            }
         }
     }
 }

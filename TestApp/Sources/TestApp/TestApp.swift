@@ -82,22 +82,22 @@ public struct ContentView: View {
         .fullScreenCover(isPresented: $showPayment) {
             PaymentFormView(onPaymentComplete: { result in
                 showPayment = false
+                switch result {
+                case .success:
+                    isSuccess = true
+                    showResult = true
+                case .failure:
+                    isSuccess = false
+                    showResult = true
+                }
                 Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 300_000_000)
-                    switch result {
-                    case .success:
-                        isSuccess = true
-                        showResult = true
-                    case .failure:
-                        isSuccess = false
-                        showResult = true
-                    }
-                    
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                     withAnimation {
                         showResult = false
                     }
                 }
+            }, onDismiss: {
+                showPayment = false
             })
         }
     }
