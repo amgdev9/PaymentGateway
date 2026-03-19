@@ -84,8 +84,8 @@ public struct ContentView: View {
                 config: PaymentConfig(
                     publicApiKey: "pk_sbox_gnrjo6pl5azfmgdnrfrbbejo7ev",
                     secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4",
-                    deepLinkScheme: "paymentgateway",
-                    hostName: "paymentgateway://"
+                    baseURL: "https://khiiqvnx.api.sandbox.checkout.com",
+                    deepLinkScheme: "paymentgateway"
                 ),
                 onPaymentComplete: { result in
                     showPayment = false

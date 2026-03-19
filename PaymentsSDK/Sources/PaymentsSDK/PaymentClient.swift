@@ -113,12 +113,13 @@ public enum PaymentClientError: Error {
 }
 
 public final class PaymentClient {
-    private let baseURL = "https://khiiqvnx.api.sandbox.checkout.com"
+    private let baseURL: String
     private let session: URLSession
     private let publicApiKey: String
     private let secretApiKey: String
 
-    public init(publicApiKey: String, secretApiKey: String, session: URLSession = .shared) {
+    public init(baseURL: String, publicApiKey: String, secretApiKey: String, session: URLSession = .shared) {
+        self.baseURL = baseURL
         self.publicApiKey = publicApiKey
         self.secretApiKey = secretApiKey
         self.session = session
