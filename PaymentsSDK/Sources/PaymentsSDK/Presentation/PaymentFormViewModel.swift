@@ -26,6 +26,11 @@ final class PaymentFormViewModel: ObservableObject {
     
     private let config: PaymentConfig
     private let paymentClient: PaymentClient
+    private let cardBrandValidators: [CardBrandValidator] = [
+        VisaCardBrandValidator(),
+        MasterCardBrandValidator()
+    ]
+    private let fallbackCardBrandValidator = FallbackCardBrandValidator()
     
     private var successURL: String { "\(config.deepLinkScheme):///payments/success" }
     private var failureURL: String { "\(config.deepLinkScheme):///payments/fail" }
@@ -43,53 +48,19 @@ final class PaymentFormViewModel: ObservableObject {
         )
     }
     
-    var cardBrand: CardBrand {
-        let cleaned = cardNumber.replacingOccurrences(of: " ", with: "")
-        guard !cleaned.isEmpty else { return .unknown }
-        
-        if cleaned.hasPrefix("4") {
-            return .visa
-        } else if cleaned.hasPrefix("51") || cleaned.hasPrefix("52") || cleaned.hasPrefix("53") || cleaned.hasPrefix("54") || cleaned.hasPrefix("55") {
-            return .mastercard
-        } else if cleaned.count >= 4 {
-            let prefix4 = Int(String(cleaned.prefix(4))) ?? 0
-            if prefix4 >= 2221 && prefix4 <= 2720 {
-                return .mastercard
-            }
-        }
-        return .unknown
+    private var cleanedCardNumber: String { cardNumber.replacingOccurrences(of: " ", with: "") }
+    
+    private var selectedValidator: CardBrandValidator {
+        cardBrandValidators.first { $0.matches(cardNumber: cleanedCardNumber) } ?? fallbackCardBrandValidator
     }
     
-    private func isValidLuhn(_ number: String) -> Bool {
-        let cleaned = number.replacingOccurrences(of: " ", with: "")
-        guard cleaned.count >= 13 && cleaned.count <= 19 else { return false }
-        guard cleaned.allSatisfy({ $0.isNumber }) else { return false }
-        
-        var sum = 0
-        let digits = cleaned.reversed().map { Int(String($0)) ?? 0 }
-        
-        for (index, digit) in digits.enumerated() {
-            if index % 2 == 1 {
-                let doubled = digit * 2
-                sum += doubled > 9 ? doubled - 9 : doubled
-            } else {
-                sum += digit
-            }
-        }
-        
-        return sum % 10 == 0
+    var cardBrand: CardBrand {
+        selectedValidator.cardBrand
     }
     
     var isValidCardNumber: Bool {
-        if cardNumber.isEmpty { return false }
-        let cleaned = cardNumber.replacingOccurrences(of: " ", with: "")
-        
-        switch cardBrand {
-        case .visa, .mastercard:
-            return cleaned.count == 16 && isValidLuhn(cleaned)
-        case .unknown:
-            return cleaned.count >= 13 && cleaned.count <= 19 && cleaned.allSatisfy { $0.isNumber }
-        }
+        guard !cleanedCardNumber.isEmpty else { return false }
+        return selectedValidator.isValid(cardNumber: cleanedCardNumber)
     }
     
     var isValidExpiryDate: Bool {
@@ -105,11 +76,7 @@ final class PaymentFormViewModel: ObservableObject {
     }
     
     var isValidCVV: Bool {
-        if cardBrand == .unknown {
-            return (cvv.count == 3 || cvv.count == 4) && cvv.allSatisfy { $0.isNumber }
-        } else {
-            return cvv.count == 3 && cvv.allSatisfy { $0.isNumber }
-        }
+        selectedValidator.isValidCVV(cvv)
     }
     
     var isFormValid: Bool {
@@ -154,7 +121,6 @@ final class PaymentFormViewModel: ObservableObject {
     
     func performPayment() {
         isProcessing = true
-        let cardNumberCleaned = cardNumber.replacingOccurrences(of: " ", with: "")
         let expiryParts = expiryDate.split(separator: "/")
         let expiryMonth = Int(expiryParts[0]) ?? 1
         let expiryYear = 2000 + (Int(expiryParts[1]) ?? 25)
@@ -168,7 +134,7 @@ final class PaymentFormViewModel: ObservableObject {
             do {
                 let tokenRequest = CardTokenRequest(
                     type: "card",
-                    number: cardNumberCleaned,
+                    number: cleanedCardNumber,
                     expiryMonth: expiryMonth,
                     expiryYear: expiryYear,
                     cvv: cvvValue
