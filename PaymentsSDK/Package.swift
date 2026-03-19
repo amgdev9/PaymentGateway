@@ -9,18 +9,18 @@ let package = Package(
         .library(
             name: "PaymentsSDK",
             targets: ["PaymentsSDK"]
-        ),
+        )
     ],
     targets: [
         .target(
             name: "PaymentsSDK",
             resources: [
-                .process("Resources"),
+                .process("Resources")
             ]
         ),
         .testTarget(
             name: "PaymentsSDKTests",
             dependencies: ["PaymentsSDK"]
-        ),
+        )
     ]
 )

@@ -22,7 +22,7 @@ final class PaymentFormViewModel: ObservableObject {
     private let paymentClient: PaymentClient
     private let cardBrandValidators: [CardBrandValidator] = [
         VisaCardBrandValidator(),
-        MasterCardBrandValidator(),
+        MasterCardBrandValidator()
     ]
     private let fallbackCardBrandValidator = FallbackCardBrandValidator()
 

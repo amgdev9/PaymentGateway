@@ -42,7 +42,7 @@ public struct ContentView: View {
             colors: [
                 Color(red: 0.1, green: 0.2, blue: 0.4),
                 Color(red: 0.2, green: 0.3, blue: 0.5),
-                Color(red: 0.1, green: 0.15, blue: 0.25),
+                Color(red: 0.1, green: 0.15, blue: 0.25)
             ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing

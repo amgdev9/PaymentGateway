@@ -7,8 +7,7 @@ final class MasterCardBrandValidator: CardBrandValidator {
 
     func matches(cardNumber: String) -> Bool {
         if cardNumber.hasPrefix("51") || cardNumber.hasPrefix("52") || cardNumber.hasPrefix("53") ||
-            cardNumber.hasPrefix("54") || cardNumber.hasPrefix("55")
-        {
+            cardNumber.hasPrefix("54") || cardNumber.hasPrefix("55") {
             return true
         }
 
