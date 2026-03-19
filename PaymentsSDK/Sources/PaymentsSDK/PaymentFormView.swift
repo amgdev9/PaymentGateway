@@ -1,8 +1,46 @@
 import SwiftUI
 import SafariServices
 
+public enum CardBrand {
+    case visa
+    case mastercard
+    case unknown
+    
+    var imageName: String? {
+        switch self {
+        case .visa: return "visa"
+        case .mastercard: return "mastercard"
+        case .unknown: return nil
+        }
+    }
+}
+
+struct CardBrandImage: View {
+    let brand: CardBrand
+    
+    var body: some View {
+        if let imageName = brand.imageName {
+            Image(resource: imageName, ofType: "png")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 48, height: 32)
+        }
+    }
+}
+
+extension Image {
+  init(resource name: String, ofType type: String) {
+    guard let path = Bundle.module.path(forResource: name, ofType: type),
+          let image = UIImage(contentsOfFile: path) else {
+      self.init(name)
+      return
+    }
+    self.init(uiImage: image)
+  }
+}
+
 public struct PaymentFormView: View {
-    #if !USE_ERROR_TEST_DATA
+    #if USE_ERROR_TEST_DATA
     @State private var cardNumber: String = "4243 7542 7170 0719"
     @State private var expiryDate: String = "06/30"
     @State private var cvv: String = "100"
@@ -52,9 +90,52 @@ public struct PaymentFormView: View {
         self.onDismiss = onDismiss
     }
     
+    private var cardBrand: CardBrand {
+        let cleaned = cardNumber.replacingOccurrences(of: " ", with: "")
+        guard !cleaned.isEmpty else { return .unknown }
+        
+        if cleaned.hasPrefix("4") {
+            return .visa
+        } else if cleaned.hasPrefix("51") || cleaned.hasPrefix("52") || cleaned.hasPrefix("53") || cleaned.hasPrefix("54") || cleaned.hasPrefix("55") {
+            return .mastercard
+        } else if cleaned.count >= 4 {
+            let prefix4 = Int(String(cleaned.prefix(4))) ?? 0
+            if prefix4 >= 2221 && prefix4 <= 2720 {
+                return .mastercard
+            }
+        }
+        return .unknown
+    }
+    
+    private func isValidLuhn(_ number: String) -> Bool {
+        let cleaned = number.replacingOccurrences(of: " ", with: "")
+        guard cleaned.count >= 13 && cleaned.count <= 19 else { return false }
+        guard cleaned.allSatisfy({ $0.isNumber }) else { return false }
+        
+        var sum = 0
+        let digits = cleaned.reversed().map { Int(String($0)) ?? 0 }
+        
+        for (index, digit) in digits.enumerated() {
+            if index % 2 == 1 {
+                let doubled = digit * 2
+                sum += doubled > 9 ? doubled - 9 : doubled
+            } else {
+                sum += digit
+            }
+        }
+        
+        return sum % 10 == 0
+    }
+    
     private var isValidCardNumber: Bool {
         let cleaned = cardNumber.replacingOccurrences(of: " ", with: "")
-        return cleaned.count >= 13 && cleaned.count <= 19 && cleaned.allSatisfy { $0.isNumber }
+        
+        switch cardBrand {
+        case .visa, .mastercard:
+            return cleaned.count == 16 && isValidLuhn(cleaned)
+        case .unknown:
+            return cleaned.count >= 13 && cleaned.count <= 19 && cleaned.allSatisfy { $0.isNumber }
+        }
     }
     
     private var isValidExpiryDate: Bool {
@@ -69,7 +150,7 @@ public struct PaymentFormView: View {
     }
     
     private var isValidCVV: Bool {
-        cvv.count >= 3 && cvv.count <= 4 && cvv.allSatisfy { $0.isNumber }
+        cvv.count == 3 && cvv.allSatisfy { $0.isNumber }
     }
     
     private var isFormValid: Bool {
@@ -150,26 +231,30 @@ public struct PaymentFormView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
             
-            TextField("1234 5678 9012 3456", text: $cardNumber)
-                .keyboardType(.numberPad)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .padding(16)
-                .background(Color.white)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(isValidCardNumber && !cardNumber.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
-                )
-                .onChange(of: cardNumber) { newValue in
-                    let filtered = newValue.filter { $0.isNumber }
-                    if filtered.count > 16 {
-                        cardNumber = String(filtered.prefix(16))
-                    } else {
-                        cardNumber = filtered
+            HStack(spacing: 12) {
+                TextField("1234 5678 9012 3456", text: $cardNumber)
+                    .keyboardType(.numberPad)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(16)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(isValidCardNumber && !cardNumber.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                    )
+                    .onChange(of: cardNumber) { newValue in
+                        let filtered = newValue.filter { $0.isNumber }
+                        if filtered.count > 16 {
+                            cardNumber = String(filtered.prefix(16))
+                        } else {
+                            cardNumber = filtered
+                        }
+                        cardNumber = formatCardNumber(cardNumber)
                     }
-                    cardNumber = formatCardNumber(cardNumber)
-                }
+                
+                CardBrandImage(brand: cardBrand)
+            }
             
             Text("Enter a valid card number")
                 .font(.caption)
