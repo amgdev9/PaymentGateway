@@ -54,20 +54,7 @@ public enum PaymentResult {
 }
 
 public struct PaymentFormView: View {
-    #if !USE_ERROR_TEST_DATA
-    @State private var cardNumber: String = "4243 7542 7170 0719"
-    @State private var expiryDate: String = "06/30"
-    @State private var cvv: String = "100"
-    #else
-    @State private var cardNumber: String = "4242 4242 4242 4242"
-    @State private var expiryDate: String = "06/30"
-    @State private var cvv: String = "100"
-    #endif
-    @State private var isProcessing: Bool = false
-    @State private var showSuccess = false
-    @State private var showAlert = false
-    @State private var showError = false
-    @State private var safariURL: URL?
+    @StateObject var viewModel: PaymentFormViewModel
     
     private let config: PaymentConfig
     private let paymentClient: PaymentClient
@@ -81,19 +68,20 @@ public struct PaymentFormView: View {
         self.config = config
         self.paymentClient = PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey)
         self.onPaymentComplete = onPaymentComplete
+        self._viewModel = StateObject(wrappedValue: PaymentFormViewModel(config: config, paymentClient: PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey), onPaymentComplete: onPaymentComplete))
     }
     
     public func handleCustomURL(_ url: URL) {
-        safariURL = nil
+        viewModel.safariURL = nil
         if url.absoluteString.starts(with: "paymentgateway:///payments/success") {
-            showSuccess = true
+            viewModel.showSuccess = true
         } else {
-            showError = true
+            viewModel.showError = true
         }
     }
     
     private var cardBrand: CardBrand {
-        let cleaned = cardNumber.replacingOccurrences(of: " ", with: "")
+        let cleaned = viewModel.cardNumber.replacingOccurrences(of: " ", with: "")
         guard !cleaned.isEmpty else { return .unknown }
         
         if cleaned.hasPrefix("4") {
@@ -130,7 +118,7 @@ public struct PaymentFormView: View {
     }
     
     private var isValidCardNumber: Bool {
-        let cleaned = cardNumber.replacingOccurrences(of: " ", with: "")
+        let cleaned = viewModel.cardNumber.replacingOccurrences(of: " ", with: "")
         
         switch cardBrand {
         case .visa, .mastercard:
@@ -141,7 +129,7 @@ public struct PaymentFormView: View {
     }
     
     private var isValidExpiryDate: Bool {
-        let cleaned = expiryDate.replacingOccurrences(of: "/", with: "")
+        let cleaned = viewModel.expiryDate.replacingOccurrences(of: "/", with: "")
         guard cleaned.count == 4, cleaned.allSatisfy({ $0.isNumber }) else { return false }
         
         let month = Int(String(cleaned.prefix(2))) ?? 0
@@ -152,7 +140,7 @@ public struct PaymentFormView: View {
     }
     
     private var isValidCVV: Bool {
-        cvv.count == 3 && cvv.allSatisfy { $0.isNumber }
+        viewModel.cvv.count == 3 && viewModel.cvv.allSatisfy { $0.isNumber }
     }
     
     private var isFormValid: Bool {
@@ -188,30 +176,39 @@ public struct PaymentFormView: View {
         }
         .padding(.top, 40)
         .background(Color(red: 0.98, green: 0.98, blue: 0.99))
-        .fullScreenCover(isPresented: $showSuccess) {
+        .fullScreenCover(isPresented: Binding(
+            get: { viewModel.showSuccess },
+            set: { viewModel.showSuccess = $0 }
+        )) {
             PaymentSuccessView(onDone: {
                 onPaymentComplete(.success)
             })
         }
-        .alert("Error", isPresented: $showAlert) {
+        .alert("Error", isPresented: Binding(
+            get: { viewModel.showAlert },
+            set: { viewModel.showAlert = $0 }
+        )) {
             Button("OK") {
                 onPaymentComplete(.cancelled)
             }
         } message: {
             Text("Something went wrong. Please try again.")
         }
-        .fullScreenCover(isPresented: $showError) {
+        .fullScreenCover(isPresented: Binding(
+            get: { viewModel.showError },
+            set: { viewModel.showError = $0 }
+        )) {
             PaymentErrorView(onRetry: {
                 onPaymentComplete(.failure)
             })
         }
         .fullScreenCover(isPresented: Binding(
-            get: { safariURL != nil },
-            set: { if !$0 { safariURL = nil } }
+            get: { viewModel.safariURL != nil },
+            set: { if !$0 { viewModel.safariURL = nil } }
         )) {
-            if let url = safariURL {
+            if let url = viewModel.safariURL {
                 SafariView(url: url) {
-                    safariURL = nil
+                    viewModel.safariURL = nil
                 }
                 .ignoresSafeArea()
             }
@@ -240,7 +237,7 @@ public struct PaymentFormView: View {
                 .foregroundStyle(.secondary)
             
             HStack(spacing: 12) {
-                TextField("1234 5678 9012 3456", text: $cardNumber)
+                TextField("1234 5678 9012 3456", text: $viewModel.cardNumber)
                     .keyboardType(.numberPad)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -249,16 +246,16 @@ public struct PaymentFormView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(isValidCardNumber && !cardNumber.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                            .stroke(isValidCardNumber && !viewModel.cardNumber.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
                     )
-                    .onChange(of: cardNumber) { newValue in
+                    .onChange(of: viewModel.cardNumber) { newValue in
                         let filtered = newValue.filter { $0.isNumber }
                         if filtered.count > 16 {
-                            cardNumber = String(filtered.prefix(16))
+                            viewModel.cardNumber = String(filtered.prefix(16))
                         } else {
-                            cardNumber = filtered
+                            viewModel.cardNumber = filtered
                         }
-                        cardNumber = formatCardNumber(cardNumber)
+                        viewModel.cardNumber = formatCardNumber(viewModel.cardNumber)
                     }
                 
                 CardBrandImage(brand: cardBrand)
@@ -277,7 +274,7 @@ public struct PaymentFormView: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
                 
-                TextField("MM/YY", text: $expiryDate)
+                TextField("MM/YY", text: $viewModel.expiryDate)
                     .keyboardType(.numberPad)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -286,19 +283,19 @@ public struct PaymentFormView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(isValidExpiryDate && !expiryDate.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                            .stroke(isValidExpiryDate && !viewModel.expiryDate.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
                     )
-                    .onChange(of: expiryDate) { newValue in
+                    .onChange(of: viewModel.expiryDate) { newValue in
                         let filtered = newValue.filter { $0.isNumber }
                         if filtered.count > 4 {
-                            expiryDate = String(filtered.prefix(4))
+                            viewModel.expiryDate = String(filtered.prefix(4))
                         } else {
-                            expiryDate = filtered
+                            viewModel.expiryDate = filtered
                         }
-                        if expiryDate.count >= 2 && !expiryDate.contains("/") {
-                            let month = String(expiryDate.prefix(2))
-                            let year = String(expiryDate.dropFirst(2))
-                            expiryDate = "\(month)/\(year)"
+                        if viewModel.expiryDate.count >= 2 && !viewModel.expiryDate.contains("/") {
+                            let month = String(viewModel.expiryDate.prefix(2))
+                            let year = String(viewModel.expiryDate.dropFirst(2))
+                            viewModel.expiryDate = "\(month)/\(year)"
                         }
                     }
                 
@@ -312,7 +309,7 @@ public struct PaymentFormView: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
                 
-                SecureField("***", text: $cvv)
+                SecureField("***", text: $viewModel.cvv)
                     .keyboardType(.numberPad)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -321,11 +318,11 @@ public struct PaymentFormView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(isValidCVV && !cvv.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                            .stroke(isValidCVV && !viewModel.cvv.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
                     )
-                    .onChange(of: cvv) { newValue in
+                    .onChange(of: viewModel.cvv) { newValue in
                         let filtered = newValue.filter { $0.isNumber }
-                        cvv = String(filtered.prefix(4))
+                        viewModel.cvv = String(filtered.prefix(4))
                     }
                 
                 Text("3-4 digits")
@@ -336,9 +333,9 @@ public struct PaymentFormView: View {
     }
     
     private var payButton: some View {
-        Button(action: performPayment) {
+        Button(action: { viewModel.performPayment() }) {
             HStack(spacing: 8) {
-                if isProcessing {
+                if viewModel.isProcessing {
                     ProgressView()
                         .progressViewStyle(CircularProgressViewStyle(tint: .white))
                 } else {
@@ -354,7 +351,7 @@ public struct PaymentFormView: View {
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .shadow(color: isFormValid ? Color(red: 0.13, green: 0.44, blue: 0.87).opacity(0.3) : .clear, radius: 8, y: 4)
         }
-        .disabled(!isFormValid || isProcessing)
+        .disabled(!isFormValid || viewModel.isProcessing)
         .padding(.horizontal, 24)
         .padding(.bottom, 32)
     }
@@ -368,56 +365,6 @@ public struct PaymentFormView: View {
             result += String(char)
         }
         return result
-    }
-    
-    private func performPayment() {
-        isProcessing = true
-        let client = paymentClient
-        let successURL = "\(config.deepLinkScheme):///payments/success"
-        let failureURL = "\(config.deepLinkScheme):///payments/fail"
-        
-        Task { @MainActor in
-            defer {
-                isProcessing = false
-            }
-            do {
-                let cardNumberCleaned = cardNumber.replacingOccurrences(of: " ", with: "")
-                let expiryParts = expiryDate.split(separator: "/")
-                let expiryMonth = Int(expiryParts[0]) ?? 1
-                let expiryYear = 2000 + (Int(expiryParts[1]) ?? 25)
-                
-                let tokenRequest = CardTokenRequest(
-                    type: "card",
-                    number: cardNumberCleaned,
-                    expiryMonth: expiryMonth,
-                    expiryYear: expiryYear,
-                    cvv: cvv
-                )
-                
-                let tokenResponse = try await client.createCardToken(request: tokenRequest)
-                
-                let paymentResponse = try await client.createPayment(
-                    token: tokenResponse.token,
-                    successURL: successURL,
-                    failureURL: failureURL,
-                    price: 60
-                )
-                
-                if paymentResponse.status == "Authorized" {
-                    showSuccess = true
-                    return
-                }
-                
-                guard paymentResponse.status == "Pending", let redirectURL = paymentResponse.links?.redirect?.href, let url = URL(string: redirectURL) else {
-                    showAlert = true
-                    return
-                }
-                
-                safariURL = url
-            } catch {
-                showAlert = true
-            }
-        }
     }
 }
 
