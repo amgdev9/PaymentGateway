@@ -16,6 +16,7 @@
 		120936D72F6AAAF900FAD023 /* TestApp */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = TestApp; sourceTree = "<group>"; };
 		120936DD2F6AABEF00FAD023 /* Main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Main.swift; sourceTree = "<group>"; };
 		120936DF2F6AACAA00FAD023 /* PaymentsSDK */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = PaymentsSDK; sourceTree = "<group>"; };
+		12DE712B2F6C0A7F00A9FCE1 /* PaymentGateway-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "PaymentGateway-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -33,6 +34,7 @@
 		120936C02F6AAA5900FAD023 = {
 			isa = PBXGroup;
 			children = (
+				12DE712B2F6C0A7F00A9FCE1 /* PaymentGateway-Info.plist */,
 				120936DD2F6AABEF00FAD023 /* Main.swift */,
 				120936D72F6AAAF900FAD023 /* TestApp */,
 				120936DF2F6AACAA00FAD023 /* PaymentsSDK */,
@@ -264,6 +266,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PaymentGateway-Info.plist";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -309,6 +312,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PaymentGateway-Info.plist";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

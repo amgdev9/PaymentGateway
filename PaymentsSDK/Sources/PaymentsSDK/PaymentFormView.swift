@@ -15,10 +15,31 @@ public struct PaymentFormView: View {
         publicApiKey: "pk_sbox_gnrjo6pl5azfmgdnrfrbbejo7ev",
         secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4"
     )
-    private let baseURL = "https://example.com"
+    private let baseURL = "paymentgateway://"
     
     public var onPaymentComplete: ((Result<Void, Error>) -> Void)?
     public var onDismiss: (() -> Void)?
+    public var onCustomURLReceived: ((URL) -> Void)?
+    
+    public init(
+        onPaymentComplete: ((Result<Void, Error>) -> Void)? = nil,
+        onDismiss: (() -> Void)? = nil,
+        onCustomURLReceived: ((URL) -> Void)? = nil
+    ) {
+        self.onPaymentComplete = onPaymentComplete
+        self.onDismiss = onDismiss
+        self.onCustomURLReceived = onCustomURLReceived
+    }
+    
+    public func handleCustomURL(_ url: URL) {
+        safariURL = nil
+        if url.absoluteString.starts(with: "paymentgateway:///payments/success") {
+            showSuccess = true
+        } else {
+            paymentError = NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment failed"])
+            showError = true
+        }
+    }
     
     public init(onPaymentComplete: ((Result<Void, Error>) -> Void)? = nil, onDismiss: (() -> Void)? = nil) {
         self.onPaymentComplete = onPaymentComplete
@@ -93,9 +114,15 @@ public struct PaymentFormView: View {
             set: { if !$0 { safariURL = nil } }
         )) {
             if let url = safariURL {
-                SafariView(url: url)
-                    .ignoresSafeArea()
+                SafariView(url: url) {
+                    safariURL = nil
+                }
+                .ignoresSafeArea()
             }
+        }
+        .onOpenURL { url in
+            onCustomURLReceived?(url)
+            handleCustomURL(url)
         }
     }
     
@@ -294,12 +321,31 @@ public struct PaymentFormView: View {
 
 struct SafariView: UIViewControllerRepresentable {
     let url: URL
+    let onDismiss: () -> Void
     
     func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
+        let safari = SFSafariViewController(url: url)
+        safari.delegate = context.coordinator
+        return safari
     }
     
     func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
+    
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onDismiss: onDismiss)
+    }
+    
+    class Coordinator: NSObject, SFSafariViewControllerDelegate {
+        let onDismiss: () -> Void
+        
+        init(onDismiss: @escaping () -> Void) {
+            self.onDismiss = onDismiss
+        }
+        
+        func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
+            onDismiss()
+        }
+    }
 }
 
 #Preview {
