@@ -27,8 +27,16 @@ struct PaymentRequest: Codable {
     }
 }
 
+enum PaymentStatus: String, Codable {
+    case authorized = "Authorized"
+    case pending = "Pending"
+    case cardVerified = "Card Verified"
+    case declined = "Declined"
+    case retryScheduled = "Retry Scheduled"
+}
+
 struct PaymentResponse: Codable {
-    let status: String
+    let status: PaymentStatus
     let links: Links?
 
     enum CodingKeys: String, CodingKey {

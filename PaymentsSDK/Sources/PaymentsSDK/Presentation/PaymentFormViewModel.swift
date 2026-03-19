@@ -89,7 +89,11 @@ public final class PaymentFormViewModel: ObservableObject {
     }
     
     var isValidCVV: Bool {
-        cvv.count == 3 && cvv.allSatisfy { $0.isNumber }
+        if cardBrand == .unknown {
+            return (cvv.count == 3 || cvv.count == 4) && cvv.allSatisfy { $0.isNumber }
+        } else {
+            return cvv.count == 3 && cvv.allSatisfy { $0.isNumber }
+        }
     }
     
     var isFormValid: Bool {
@@ -141,12 +145,12 @@ public final class PaymentFormViewModel: ObservableObject {
                     currency: "GBP"
                 )
                 
-                if paymentResponse.status == "Authorized" {
+                if paymentResponse.status == .authorized {
                     showSuccess = true
                     return
                 }
                 
-                guard paymentResponse.status == "Pending", let redirectURL = paymentResponse.links?.redirect?.href, let url = URL(string: redirectURL) else {
+                guard paymentResponse.status == .pending, let redirectURL = paymentResponse.links?.redirect?.href, let url = URL(string: redirectURL) else {
                     showAlert = true
                     return
                 }

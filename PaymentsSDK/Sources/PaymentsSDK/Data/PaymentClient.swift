@@ -22,13 +22,14 @@ enum PaymentClientError: Error {
 
 final class PaymentClient {
     let baseURL: String
-    let session: URLSession = .init(configuration: .default)
     let publicApiKey: String
     let secretApiKey: String
+    let session: URLSession
     
-    init(baseURL: String, publicApiKey: String, secretApiKey: String) {
+    init(baseURL: String, publicApiKey: String, secretApiKey: String, session: URLSession) {
         self.baseURL = baseURL
         self.publicApiKey = publicApiKey
         self.secretApiKey = secretApiKey
+        self.session = session
     }
 }

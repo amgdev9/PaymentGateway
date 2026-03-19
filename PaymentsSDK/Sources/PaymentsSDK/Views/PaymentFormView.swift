@@ -65,7 +65,15 @@ public struct PaymentFormView: View {
     ) {
         self.config = config
         self.onPaymentComplete = onPaymentComplete
-        self._viewModel = StateObject(wrappedValue: PaymentFormViewModel(config: config, paymentClient: PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey)))
+        self._viewModel = StateObject(wrappedValue: PaymentFormViewModel(
+            config: config,
+            paymentClient: PaymentClient(
+                baseURL: config.baseURL,
+                publicApiKey: config.publicApiKey,
+                secretApiKey: config.secretApiKey,
+                session: .init(configuration: .default)
+            )
+        ))
     }
     
     public var body: some View {
