@@ -73,17 +73,14 @@ public struct PaymentFormView: View {
     private let paymentClient: PaymentClient
     
     public var onPaymentComplete: ((PaymentResult) -> Void)?
-    public var onCustomURLReceived: ((URL) -> Void)?
     
     public init(
         config: PaymentConfig,
-        onPaymentComplete: ((PaymentResult) -> Void)? = nil,
-        onCustomURLReceived: ((URL) -> Void)? = nil
+        onPaymentComplete: ((PaymentResult) -> Void)? = nil
     ) {
         self.config = config
         self.paymentClient = PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey)
         self.onPaymentComplete = onPaymentComplete
-        self.onCustomURLReceived = onCustomURLReceived
     }
     
     public func handleCustomURL(_ url: URL) {
@@ -214,7 +211,6 @@ public struct PaymentFormView: View {
             }
         }
         .onOpenURL { url in
-            onCustomURLReceived?(url)
             handleCustomURL(url)
         }
     }
@@ -412,35 +408,6 @@ public struct PaymentFormView: View {
                 paymentError = error
                 showError = true
             }
-        }
-    }
-}
-
-struct SafariView: UIViewControllerRepresentable {
-    let url: URL
-    let onDismiss: () -> Void
-    
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        let safari = SFSafariViewController(url: url)
-        safari.delegate = context.coordinator
-        return safari
-    }
-    
-    func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
-    
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onDismiss: onDismiss)
-    }
-    
-    class Coordinator: NSObject, SFSafariViewControllerDelegate {
-        let onDismiss: () -> Void
-        
-        init(onDismiss: @escaping () -> Void) {
-            self.onDismiss = onDismiss
-        }
-        
-        func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
-            onDismiss()
         }
     }
 }
