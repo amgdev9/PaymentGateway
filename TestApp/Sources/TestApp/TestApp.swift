@@ -89,6 +89,8 @@ public struct ContentView: View {
                 case .failure:
                     isSuccess = false
                     showResult = true
+                case .cancelled:
+                    break
                 }
                 Task { @MainActor in
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
@@ -96,8 +98,6 @@ public struct ContentView: View {
                         showResult = false
                     }
                 }
-            }, onDismiss: {
-                showPayment = false
             })
         }
     }

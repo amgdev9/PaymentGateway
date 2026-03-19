@@ -39,6 +39,12 @@ extension Image {
   }
 }
 
+public enum PaymentResult {
+    case success
+    case failure(Error)
+    case cancelled
+}
+
 public struct PaymentFormView: View {
     #if USE_ERROR_TEST_DATA
     @State private var cardNumber: String = "4243 7542 7170 0719"
@@ -61,17 +67,14 @@ public struct PaymentFormView: View {
     )
     private let baseURL = "paymentgateway://"
     
-    public var onPaymentComplete: ((Result<Void, Error>) -> Void)?
-    public var onDismiss: (() -> Void)?
+    public var onPaymentComplete: ((PaymentResult) -> Void)?
     public var onCustomURLReceived: ((URL) -> Void)?
     
     public init(
-        onPaymentComplete: ((Result<Void, Error>) -> Void)? = nil,
-        onDismiss: (() -> Void)? = nil,
+        onPaymentComplete: ((PaymentResult) -> Void)? = nil,
         onCustomURLReceived: ((URL) -> Void)? = nil
     ) {
         self.onPaymentComplete = onPaymentComplete
-        self.onDismiss = onDismiss
         self.onCustomURLReceived = onCustomURLReceived
     }
     
@@ -83,11 +86,6 @@ public struct PaymentFormView: View {
             paymentError = NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment failed"])
             showError = true
         }
-    }
-    
-    public init(onPaymentComplete: ((Result<Void, Error>) -> Void)? = nil, onDismiss: (() -> Void)? = nil) {
-        self.onPaymentComplete = onPaymentComplete
-        self.onDismiss = onDismiss
     }
     
     private var cardBrand: CardBrand {
@@ -160,7 +158,7 @@ public struct PaymentFormView: View {
     public var body: some View {
         VStack(spacing: 24) {
             HStack {
-                Button(action: { onDismiss?() }) {
+                Button(action: { onPaymentComplete?(.cancelled) }) {
                     Image(systemName: "xmark")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.secondary)
@@ -188,7 +186,7 @@ public struct PaymentFormView: View {
         .background(Color(red: 0.98, green: 0.98, blue: 0.99))
         .fullScreenCover(isPresented: $showSuccess) {
             PaymentSuccessView(onDone: {
-                onPaymentComplete?(.success(()))
+                onPaymentComplete?(.success)
             })
         }
         .fullScreenCover(isPresented: $showError) {
