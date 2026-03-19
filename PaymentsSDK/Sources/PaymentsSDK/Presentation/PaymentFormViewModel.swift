@@ -1,12 +1,6 @@
 import Foundation
 import SwiftUI
 
-enum CardBrand {
-    case visa
-    case mastercard
-    case unknown
-}
-
 @MainActor
 final class PaymentFormViewModel: ObservableObject {
     #if USE_ERROR_TEST_DATA

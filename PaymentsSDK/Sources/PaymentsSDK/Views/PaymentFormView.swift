@@ -1,6 +1,10 @@
 import SwiftUI
-import SafariServices
 
+/// Configuration parameters for the payment form.
+/// - Parameter publicApiKey: The public API key for client-side operations.
+/// - Parameter secretApiKey: The secret API key for server-side operations. For simplicity we are using it in the SDK but in a production environment it must be managed by a server
+/// - Parameter baseURL: The base URL for the payment API.
+/// - Parameter deepLinkScheme: The URL scheme for deep linking after payment completion. Ensure it is properly configured in XCode. Both custom schemes and universal links are supported
 public struct PaymentConfig {
     public let publicApiKey: String
     public let secretApiKey: String
@@ -20,12 +24,19 @@ public struct PaymentConfig {
     }
 }
 
+/// Represents the outcome of a payment operation.
+/// - `success`: The payment was completed successfully.
+/// - `failure`: The payment failed due to an error.
+/// - `cancelled`: The user cancelled the payment flow.
 public enum PaymentResult {
     case success
     case failure
     case cancelled
 }
 
+/// A SwiftUI view that presents a payment form for collecting card details.
+/// - Parameter config: The payment configuration containing API keys and URLs.
+/// - Parameter onPaymentComplete: Callback invoked when the payment flow completes with the result.
 public struct PaymentFormView: View {
     @StateObject private var viewModel: PaymentFormViewModel
     

@@ -7,6 +7,13 @@ protocol CardBrandValidator {
     func isValidCVV(_ cvv: String) -> Bool
 }
 
+// For the sake of the test only Visa and Mastercard are implemented, but more card types can be easily added
+enum CardBrand {
+    case visa
+    case mastercard
+    case unknown
+}
+
 extension CardBrandValidator {
     func isValidLuhn(_ number: String) -> Bool {
         guard number.count >= 13 && number.count <= 19 else { return false }
