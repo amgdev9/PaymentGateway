@@ -2,9 +2,15 @@ import SwiftUI
 import SafariServices
 
 public struct PaymentFormView: View {
-    @State private var cardNumber: String = "5588 6861 1642 6417"
-    @State private var expiryDate: String = "11/30"
-    @State private var cvv: String = "123"
+    #if !USE_ERROR_TEST_DATA
+    @State private var cardNumber: String = "4243 7542 7170 0719"
+    @State private var expiryDate: String = "06/30"
+    @State private var cvv: String = "100"
+    #else
+    @State private var cardNumber: String = "4242 4242 4242 4242"
+    @State private var expiryDate: String = "06/30"
+    @State private var cvv: String = "100"
+    #endif
     @State private var isProcessing: Bool = false
     @State private var showSuccess = false
     @State private var showError = false

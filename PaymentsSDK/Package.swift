@@ -13,7 +13,10 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "PaymentsSDK"
+            name: "PaymentsSDK",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "PaymentsSDKTests",
