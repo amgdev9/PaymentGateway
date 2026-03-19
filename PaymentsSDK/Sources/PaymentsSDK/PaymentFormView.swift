@@ -1,6 +1,25 @@
 import SwiftUI
 import SafariServices
 
+public struct PaymentConfig {
+    public let publicApiKey: String
+    public let secretApiKey: String
+    public let deepLinkScheme: String
+    public let hostName: String
+    
+    public init(
+        publicApiKey: String,
+        secretApiKey: String,
+        deepLinkScheme: String,
+        hostName: String
+    ) {
+        self.publicApiKey = publicApiKey
+        self.secretApiKey = secretApiKey
+        self.deepLinkScheme = deepLinkScheme
+        self.hostName = hostName
+    }
+}
+
 public enum CardBrand {
     case visa
     case mastercard
@@ -61,19 +80,19 @@ public struct PaymentFormView: View {
     @State private var safariURL: URL?
     @State private var paymentError: Error?
     
-    private let paymentClient = PaymentClient(
-        publicApiKey: "pk_sbox_gnrjo6pl5azfmgdnrfrbbejo7ev",
-        secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4"
-    )
-    private let baseURL = "paymentgateway://"
+    private let config: PaymentConfig
+    private let paymentClient: PaymentClient
     
     public var onPaymentComplete: ((PaymentResult) -> Void)?
     public var onCustomURLReceived: ((URL) -> Void)?
     
     public init(
+        config: PaymentConfig,
         onPaymentComplete: ((PaymentResult) -> Void)? = nil,
         onCustomURLReceived: ((URL) -> Void)? = nil
     ) {
+        self.config = config
+        self.paymentClient = PaymentClient(publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey)
         self.onPaymentComplete = onPaymentComplete
         self.onCustomURLReceived = onCustomURLReceived
     }
@@ -363,8 +382,8 @@ public struct PaymentFormView: View {
     private func performPayment() {
         isProcessing = true
         let client = paymentClient
-        let successURL = "\(baseURL)/payments/success"
-        let failureURL = "\(baseURL)/payments/fail"
+        let successURL = "\(config.hostName)/payments/success"
+        let failureURL = "\(config.hostName)/payments/fail"
         
         Task { @MainActor in
             do {
@@ -438,5 +457,10 @@ struct SafariView: UIViewControllerRepresentable {
 }
 
 #Preview {
-    PaymentFormView()
+    PaymentFormView(config: PaymentConfig(
+        publicApiKey: "pk_sbox_gnrjo6pl5azfmgdnrfrbbejo7ev",
+        secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4",
+        deepLinkScheme: "paymentgateway",
+        hostName: "paymentgateway://"
+    ))
 }

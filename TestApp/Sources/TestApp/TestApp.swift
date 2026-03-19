@@ -80,18 +80,25 @@ public struct ContentView: View {
             .animation(.easeInOut(duration: 0.3), value: showResult)
         }
         .fullScreenCover(isPresented: $showPayment) {
-            PaymentFormView(onPaymentComplete: { result in
-                showPayment = false
-                switch result {
-                case .success:
-                    isSuccess = true
-                    showResult = true
-                case .failure:
-                    isSuccess = false
-                    showResult = true
-                case .cancelled:
-                    break
-                }
+            PaymentFormView(
+                config: PaymentConfig(
+                    publicApiKey: "pk_sbox_gnrjo6pl5azfmgdnrfrbbejo7ev",
+                    secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4",
+                    deepLinkScheme: "paymentgateway",
+                    hostName: "paymentgateway://"
+                ),
+                onPaymentComplete: { result in
+                    showPayment = false
+                    switch result {
+                    case .success:
+                        isSuccess = true
+                        showResult = true
+                    case .failure:
+                        isSuccess = false
+                        showResult = true
+                    case .cancelled:
+                        break
+                    }
                 Task { @MainActor in
                     try? await Task.sleep(nanoseconds: 3_000_000_000)
                     withAnimation {
