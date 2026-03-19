@@ -3,7 +3,7 @@ import Foundation
 enum PaymentClientError: Error {
     case invalidURL
     case networkError(Error)
-    case invalidResponse(statusCode: Int, body: String?)
+    case invalidResponse(statusCode: Int)
     case decodingError(Error)
     
     var localizedDescription: String {
@@ -12,18 +12,11 @@ enum PaymentClientError: Error {
             return "Invalid URL"
         case .networkError(let error):
             return "Network error: \(error.localizedDescription)"
-        case .invalidResponse(let statusCode, let body):
-            if let body = body, !body.isEmpty {
-                return "Invalid response from server (status code: \(statusCode), body: \(body))"
-            }
+        case .invalidResponse(let statusCode):
             return "Invalid response from server (status code: \(statusCode))"
         case .decodingError(let error):
             return "Failed to decode response: \(error.localizedDescription)"
         }
-    }
-    
-    func log(endpoint: String) {
-        print("[PaymentClient] \(endpoint) failed: \(self.localizedDescription)")
     }
 }
 

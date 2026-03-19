@@ -37,24 +37,16 @@ extension PaymentClient {
 
             guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
                 let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-                let bodyString = String(data: data, encoding: .utf8)
-                let error = PaymentClientError.invalidResponse(statusCode: statusCode, body: bodyString)
-                error.log(endpoint: "createCardToken")
-                throw error
+                throw PaymentClientError.invalidResponse(statusCode: statusCode)
             }
 
             return try JSONDecoder().decode(CardTokenResponse.self, from: data)
         } catch let error as PaymentClientError {
-            error.log(endpoint: "createCardToken")
             throw error
         } catch let error as DecodingError {
-            let clientError = PaymentClientError.decodingError(error)
-            clientError.log(endpoint: "createCardToken")
-            throw clientError
+            throw PaymentClientError.decodingError(error)
         } catch {
-            let clientError = PaymentClientError.networkError(error)
-            clientError.log(endpoint: "createCardToken")
-            throw clientError
+            throw PaymentClientError.networkError(error)
         }
     }
 }
