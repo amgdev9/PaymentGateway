@@ -2,9 +2,11 @@ import SwiftUI
 
 /// Configuration parameters for the payment form.
 /// - Parameter publicApiKey: The public API key for client-side operations.
-/// - Parameter secretApiKey: The secret API key for server-side operations. For simplicity we are using it in the SDK but in a production environment it must be managed by a server
+/// - Parameter secretApiKey: The secret API key for server-side operations.
+///   In production, this should be managed by a server, not the SDK.
 /// - Parameter baseURL: The base URL for the payment API.
-/// - Parameter deepLinkScheme: The URL scheme for deep linking after payment completion. Ensure it is properly configured in XCode. Both custom schemes and universal links are supported
+/// - Parameter deepLinkScheme: The URL scheme for deep linking after payment
+///   completion. Must be configured in Xcode - supports custom schemes and universal links.
 public struct PaymentConfig {
     public let publicApiKey: String
     public let secretApiKey: String
@@ -58,14 +60,17 @@ public struct PaymentFormView: View {
     public var body: some View {
         VStack(spacing: 24) {
             HStack {
-                Button(action: { onPaymentComplete(.cancelled) }) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 32, height: 32)
-                        .background(Color(.systemGray6))
-                        .clipShape(Circle())
-                }
+                Button(
+                    action: { onPaymentComplete(.cancelled) },
+                    label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 32, height: 32)
+                            .background(Color(.systemGray6))
+                            .clipShape(Circle())
+                    }
+                )
                 Spacer()
             }
             .padding(.horizontal, 24)
@@ -90,13 +95,18 @@ public struct PaymentFormView: View {
                 onPaymentComplete(.success)
             })
         }
-        .alert("Error", isPresented: $viewModel.showErrorAlert) {
-            Button("OK") {
-                onPaymentComplete(.cancelled)
+        .alert(
+            "Error",
+            isPresented: $viewModel.showErrorAlert,
+            actions: {
+                Button("OK") {
+                    onPaymentComplete(.cancelled)
+                }
+            },
+            message: {
+                Text("Something went wrong. Please try again.")
             }
-        } message: {
-            Text("Something went wrong. Please try again.")
-        }
+        )
         .fullScreenCover(isPresented: $viewModel.showErrorSheet) {
             PaymentErrorView(onRetry: {
                 onPaymentComplete(.failure)
@@ -120,7 +130,16 @@ public struct PaymentFormView: View {
         VStack(spacing: 8) {
             Image(systemName: "creditcard.fill")
                 .font(.system(size: 48))
-                .foregroundStyle(.linearGradient(colors: [Color(red: 0.13, green: 0.44, blue: 0.87), Color(red: 0.32, green: 0.67, blue: 0.95)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .foregroundStyle(
+                    .linearGradient(
+                        colors: [
+                            Color(red: 0.13, green: 0.44, blue: 0.87),
+                            Color(red: 0.32, green: 0.67, blue: 0.95)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
 
             Text("Enter Payment Details")
                 .font(.title2.bold())
@@ -144,7 +163,12 @@ public struct PaymentFormView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(viewModel.isValidCardNumber ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                            .stroke(
+                                viewModel.isValidCardNumber ?
+                                    Color.green.opacity(0.5) :
+                                    Color.gray.opacity(0.2),
+                                lineWidth: 1
+                            )
                     )
                     .onChange(of: viewModel.cardNumber) { _ in
                         viewModel.formatCardNumber()
@@ -187,7 +211,12 @@ public struct PaymentFormView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(viewModel.isValidExpiryDate ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                        .stroke(
+                            viewModel.isValidExpiryDate ?
+                                Color.green.opacity(0.5) :
+                                Color.gray.opacity(0.2),
+                            lineWidth: 1
+                        )
                 )
                 .onChange(of: viewModel.expiryDate) { _ in
                     viewModel.formatExpiryDate()
@@ -214,7 +243,12 @@ public struct PaymentFormView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12)
-                        .stroke(viewModel.isValidCVV ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                        .stroke(
+                            viewModel.isValidCVV ?
+                                Color.green.opacity(0.5) :
+                                Color.gray.opacity(0.2),
+                            lineWidth: 1
+                        )
                 )
                 .onChange(of: viewModel.cvv) { _ in
                     viewModel.formatCVV()
@@ -240,10 +274,20 @@ public struct PaymentFormView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(viewModel.isFormValid ? Color(red: 0.13, green: 0.44, blue: 0.87) : Color.gray.opacity(0.3))
+            .background(
+                viewModel.isFormValid ?
+                    Color(red: 0.13, green: 0.44, blue: 0.87) :
+                    Color.gray.opacity(0.3)
+            )
             .foregroundStyle(.white)
             .clipShape(RoundedRectangle(cornerRadius: 16))
-            .shadow(color: viewModel.isFormValid ? Color(red: 0.13, green: 0.44, blue: 0.87).opacity(0.3) : .clear, radius: 8, y: 4)
+            .shadow(
+                color: viewModel.isFormValid ?
+                    Color(red: 0.13, green: 0.44, blue: 0.87).opacity(0.3) :
+                    .clear,
+                radius: 8,
+                y: 4
+            )
         }
         .disabled(!viewModel.isFormValid || viewModel.isProcessing)
         .padding(.horizontal, 24)

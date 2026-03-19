@@ -67,20 +67,23 @@ public struct ContentView: View {
     }
 
     private var startPaymentButton: some View {
-        Button(action: { showPayment = true }) {
-            HStack(spacing: 12) {
-                Image(systemName: "arrow.right.circle.fill")
-                    .font(.title3)
-                Text("Start Payment")
-                    .font(.headline.weight(.semibold))
+        Button(
+            action: { showPayment = true },
+            label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.title3)
+                    Text("Start Payment")
+                        .font(.headline.weight(.semibold))
+                }
+                .foregroundStyle(Color(red: 0.1, green: 0.2, blue: 0.4))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
+                .background(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
             }
-            .foregroundStyle(Color(red: 0.1, green: 0.2, blue: 0.4))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 18)
-            .background(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
-        }
+        )
         .padding(.horizontal, 32)
         .padding(.bottom, 60)
     }

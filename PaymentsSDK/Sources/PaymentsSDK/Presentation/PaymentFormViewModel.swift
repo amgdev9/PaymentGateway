@@ -73,7 +73,9 @@ final class PaymentFormViewModel: ObservableObject {
         let year = Int(String(cleaned.suffix(2))) ?? 0
         let currentYear = Calendar.current.component(.year, from: Date()) % 100
 
-        return month >= 1 && month <= 12 && (year > currentYear || (year == currentYear && month >= Calendar.current.component(.month, from: Date())))
+        let currentMonth = Calendar.current.component(.month, from: Date())
+        return month >= 1 && month <= 12 &&
+            (year > currentYear || (year == currentYear && month >= currentMonth))
     }
 
     var isValidCVV: Bool {
@@ -156,7 +158,9 @@ final class PaymentFormViewModel: ObservableObject {
                     return
                 }
 
-                guard paymentResponse.status == .pending, let redirectURL = paymentResponse.links?.redirect?.href, let url = URL(string: redirectURL) else {
+                let isPending = paymentResponse.status == .pending
+                let hasRedirect = paymentResponse.links?.redirect?.href
+                guard isPending, let redirectURL = hasRedirect, let url = URL(string: redirectURL) else {
                     showErrorAlert = true
                     return
                 }

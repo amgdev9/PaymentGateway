@@ -13,7 +13,7 @@ struct PaymentRequest: Codable {
     let source: PaymentSource
     let amount: Int
     let currency: String
-    let `3ds`: ThreeDS
+    let threeDS: ThreeDS
     let successUrl: String
     let failureUrl: String
 
@@ -21,7 +21,7 @@ struct PaymentRequest: Codable {
         case source
         case amount
         case currency
-        case `3ds`
+        case threeDS = "3ds"
         case successUrl = "success_url"
         case failureUrl = "failure_url"
     }
@@ -70,7 +70,7 @@ extension PaymentClient {
             source: PaymentSource(type: "token", token: token),
             amount: price,
             currency: currency,
-            `3ds`: ThreeDS(enabled: true),
+            threeDS: ThreeDS(enabled: true),
             successUrl: successURL,
             failureUrl: failureURL
         )
@@ -85,7 +85,8 @@ extension PaymentClient {
         do {
             let (data, response) = try await session.data(for: urlRequest)
 
-            guard let httpResponse = response as? HTTPURLResponse, (200 ... 299).contains(httpResponse.statusCode) else {
+            guard let httpResponse = response as? HTTPURLResponse,
+                  (200...299).contains(httpResponse.statusCode) else {
                 let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
                 throw PaymentClientError.invalidResponse(statusCode: statusCode)
             }
