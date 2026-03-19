@@ -54,11 +54,10 @@ public enum PaymentResult {
 }
 
 public struct PaymentFormView: View {
-    @StateObject var viewModel: PaymentFormViewModel
+    @StateObject private var viewModel: PaymentFormViewModel
     
     private let config: PaymentConfig
-    
-    public let onPaymentComplete: (PaymentResult) -> Void
+    private let onPaymentComplete: (PaymentResult) -> Void
     
     public init(
         config: PaymentConfig,
@@ -67,73 +66,6 @@ public struct PaymentFormView: View {
         self.config = config
         self.onPaymentComplete = onPaymentComplete
         self._viewModel = StateObject(wrappedValue: PaymentFormViewModel(config: config, paymentClient: PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey)))
-    }
-    
-    private var cardBrand: CardBrand {
-        let cleaned = viewModel.cardNumber.replacingOccurrences(of: " ", with: "")
-        guard !cleaned.isEmpty else { return .unknown }
-        
-        if cleaned.hasPrefix("4") {
-            return .visa
-        } else if cleaned.hasPrefix("51") || cleaned.hasPrefix("52") || cleaned.hasPrefix("53") || cleaned.hasPrefix("54") || cleaned.hasPrefix("55") {
-            return .mastercard
-        } else if cleaned.count >= 4 {
-            let prefix4 = Int(String(cleaned.prefix(4))) ?? 0
-            if prefix4 >= 2221 && prefix4 <= 2720 {
-                return .mastercard
-            }
-        }
-        return .unknown
-    }
-    
-    private func isValidLuhn(_ number: String) -> Bool {
-        let cleaned = number.replacingOccurrences(of: " ", with: "")
-        guard cleaned.count >= 13 && cleaned.count <= 19 else { return false }
-        guard cleaned.allSatisfy({ $0.isNumber }) else { return false }
-        
-        var sum = 0
-        let digits = cleaned.reversed().map { Int(String($0)) ?? 0 }
-        
-        for (index, digit) in digits.enumerated() {
-            if index % 2 == 1 {
-                let doubled = digit * 2
-                sum += doubled > 9 ? doubled - 9 : doubled
-            } else {
-                sum += digit
-            }
-        }
-        
-        return sum % 10 == 0
-    }
-    
-    private var isValidCardNumber: Bool {
-        let cleaned = viewModel.cardNumber.replacingOccurrences(of: " ", with: "")
-        
-        switch cardBrand {
-        case .visa, .mastercard:
-            return cleaned.count == 16 && isValidLuhn(cleaned)
-        case .unknown:
-            return cleaned.count >= 13 && cleaned.count <= 19 && cleaned.allSatisfy { $0.isNumber }
-        }
-    }
-    
-    private var isValidExpiryDate: Bool {
-        let cleaned = viewModel.expiryDate.replacingOccurrences(of: "/", with: "")
-        guard cleaned.count == 4, cleaned.allSatisfy({ $0.isNumber }) else { return false }
-        
-        let month = Int(String(cleaned.prefix(2))) ?? 0
-        let year = Int(String(cleaned.suffix(2))) ?? 0
-        let currentYear = Calendar.current.component(.year, from: Date()) % 100
-        
-        return month >= 1 && month <= 12 && (year > currentYear || (year == currentYear && month >= Calendar.current.component(.month, from: Date())))
-    }
-    
-    private var isValidCVV: Bool {
-        viewModel.cvv.count == 3 && viewModel.cvv.allSatisfy { $0.isNumber }
-    }
-    
-    private var isFormValid: Bool {
-        isValidCardNumber && isValidExpiryDate && isValidCVV
     }
     
     public var body: some View {
@@ -226,7 +158,7 @@ public struct PaymentFormView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(isValidCardNumber && !viewModel.cardNumber.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                            .stroke(viewModel.isValidCardNumber && !viewModel.cardNumber.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
                     )
                     .onChange(of: viewModel.cardNumber) { newValue in
                         let filtered = newValue.filter { $0.isNumber }
@@ -235,10 +167,10 @@ public struct PaymentFormView: View {
                         } else {
                             viewModel.cardNumber = filtered
                         }
-                        viewModel.cardNumber = formatCardNumber(viewModel.cardNumber)
+                        viewModel.cardNumber = viewModel.formatCardNumber(viewModel.cardNumber)
                     }
                 
-                CardBrandImage(brand: cardBrand)
+                CardBrandImage(brand: viewModel.cardBrand)
             }
             
             Text("Enter a valid card number")
@@ -263,7 +195,7 @@ public struct PaymentFormView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(isValidExpiryDate && !viewModel.expiryDate.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                            .stroke(viewModel.isValidExpiryDate && !viewModel.expiryDate.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
                     )
                     .onChange(of: viewModel.expiryDate) { newValue in
                         let filtered = newValue.filter { $0.isNumber }
@@ -298,7 +230,7 @@ public struct PaymentFormView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(isValidCVV && !viewModel.cvv.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                            .stroke(viewModel.isValidCVV && !viewModel.cvv.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
                     )
                     .onChange(of: viewModel.cvv) { newValue in
                         let filtered = newValue.filter { $0.isNumber }
@@ -326,25 +258,14 @@ public struct PaymentFormView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(isFormValid ? Color(red: 0.13, green: 0.44, blue: 0.87) : Color.gray.opacity(0.3))
+            .background(viewModel.isFormValid ? Color(red: 0.13, green: 0.44, blue: 0.87) : Color.gray.opacity(0.3))
             .foregroundStyle(.white)
             .clipShape(RoundedRectangle(cornerRadius: 16))
-            .shadow(color: isFormValid ? Color(red: 0.13, green: 0.44, blue: 0.87).opacity(0.3) : .clear, radius: 8, y: 4)
+            .shadow(color: viewModel.isFormValid ? Color(red: 0.13, green: 0.44, blue: 0.87).opacity(0.3) : .clear, radius: 8, y: 4)
         }
-        .disabled(!isFormValid || viewModel.isProcessing)
+        .disabled(!viewModel.isFormValid || viewModel.isProcessing)
         .padding(.horizontal, 24)
         .padding(.bottom, 32)
-    }
-    
-    private func formatCardNumber(_ number: String) -> String {
-        var result = ""
-        for (index, char) in number.enumerated() {
-            if index > 0 && index % 4 == 0 {
-                result += " "
-            }
-            result += String(char)
-        }
-        return result
     }
     
     private func handleCustomURL(_ url: URL) {

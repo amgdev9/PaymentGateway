@@ -51,7 +51,7 @@ extension PaymentClient {
         successURL: String,
         failureURL: String,
         price: Int,
-        currency: String = "GBP",
+        currency: String,
         idempotencyKey: String = UUID().uuidString
     ) async throws -> PaymentResponse {
         guard let url = URL(string: "\(baseURL)/payments") else {

@@ -91,25 +91,26 @@ public struct ContentView: View {
                     showPayment = false
                     switch result {
                     case .success:
-                        isSuccess = true
-                        showResult = true
+                        withAnimation {
+                            isSuccess = true
+                            showResult = true
+                        }
                     case .failure:
-                        isSuccess = false
-                        showResult = true
+                        withAnimation {
+                            isSuccess = false
+                            showResult = true
+                        }
                     case .cancelled:
-                        break
+                        return
                     }
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 3_000_000_000)
-                    withAnimation {
-                        showResult = false
+
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 3_000_000_000)
+                        withAnimation {
+                            showResult = false
+                        }
                     }
-                }
-            })
+                })
         }
     }
-}
-
-#Preview {
-    ContentView()
 }
