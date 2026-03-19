@@ -1,13 +1,9 @@
 import SwiftUI
 
-public struct PaymentSuccessView: View {
-    public var onDone: (() -> Void)?
+struct PaymentSuccessView: View {
+    let onDone: () -> Void
     
-    public init(onDone: (() -> Void)? = nil) {
-        self.onDone = onDone
-    }
-    
-    public var body: some View {
+    var body: some View {
         VStack(spacing: 24) {
             Spacer()
             
@@ -35,7 +31,7 @@ public struct PaymentSuccessView: View {
             
             Spacer()
             
-            Button(action: { onDone?() }) {
+            Button(action: onDone) {
                 Text("Done")
                     .font(.headline.weight(.semibold))
                     .frame(maxWidth: .infinity)
@@ -52,5 +48,5 @@ public struct PaymentSuccessView: View {
 }
 
 #Preview {
-    PaymentSuccessView()
+    PaymentSuccessView(onDone: {})
 }

@@ -54,7 +54,7 @@ public enum PaymentResult {
 }
 
 public struct PaymentFormView: View {
-    #if USE_ERROR_TEST_DATA
+    #if !USE_ERROR_TEST_DATA
     @State private var cardNumber: String = "4243 7542 7170 0719"
     @State private var expiryDate: String = "06/30"
     @State private var cvv: String = "100"
@@ -65,9 +65,9 @@ public struct PaymentFormView: View {
     #endif
     @State private var isProcessing: Bool = false
     @State private var showSuccess = false
+    @State private var showAlert = false
     @State private var showError = false
     @State private var safariURL: URL?
-    @State private var paymentError: Error?
     
     private let config: PaymentConfig
     private let paymentClient: PaymentClient
@@ -88,7 +88,6 @@ public struct PaymentFormView: View {
         if url.absoluteString.starts(with: "paymentgateway:///payments/success") {
             showSuccess = true
         } else {
-            paymentError = NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment failed"])
             showError = true
         }
     }
@@ -194,9 +193,16 @@ public struct PaymentFormView: View {
                 onPaymentComplete?(.success)
             })
         }
+        .alert("Error", isPresented: $showAlert) {
+            Button("OK") {
+                onPaymentComplete?(.cancelled)
+            }
+        } message: {
+            Text("Something went wrong. Please try again.")
+        }
         .fullScreenCover(isPresented: $showError) {
             PaymentErrorView(onRetry: {
-                onPaymentComplete?(.failure(paymentError ?? NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment failed"])))
+                onPaymentComplete?(.cancelled)
             })
         }
         .fullScreenCover(isPresented: Binding(
@@ -371,6 +377,9 @@ public struct PaymentFormView: View {
         let failureURL = "\(config.deepLinkScheme):///payments/fail"
         
         Task { @MainActor in
+            defer {
+                isProcessing = false
+            }
             do {
                 let cardNumberCleaned = cardNumber.replacingOccurrences(of: " ", with: "")
                 let expiryParts = expiryDate.split(separator: "/")
@@ -394,20 +403,19 @@ public struct PaymentFormView: View {
                     price: 60
                 )
                 
-                isProcessing = false
-                
                 if paymentResponse.status == "Authorized" {
                     showSuccess = true
-                } else if paymentResponse.status == "Pending", let redirectURL = paymentResponse.links?.redirect?.href, let url = URL(string: redirectURL) {
-                    safariURL = url
-                } else {
-                    paymentError = NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment status: \(paymentResponse.status)"])
-                    showError = true
+                    return
                 }
+                
+                guard paymentResponse.status == "Pending", let redirectURL = paymentResponse.links?.redirect?.href, let url = URL(string: redirectURL) else {
+                    showAlert = true
+                    return
+                }
+                
+                safariURL = url
             } catch {
-                isProcessing = false
-                paymentError = error
-                showError = true
+                showAlert = true
             }
         }
     }

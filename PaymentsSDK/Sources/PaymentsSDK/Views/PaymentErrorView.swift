@@ -1,15 +1,9 @@
 import SwiftUI
 
-public struct PaymentErrorView: View {
-    public var message: String
-    public var onRetry: (() -> Void)?
+struct PaymentErrorView: View {
+    let onRetry: () -> Void
     
-    public init(message: String = "Something went wrong. Please try again.", onRetry: (() -> Void)? = nil) {
-        self.message = message
-        self.onRetry = onRetry
-    }
-    
-    public var body: some View {
+    var body: some View {
         VStack(spacing: 24) {
             Spacer()
             
@@ -28,7 +22,7 @@ public struct PaymentErrorView: View {
                     .font(.title2.bold())
                     .foregroundStyle(.primary)
                 
-                Text(message)
+                Text("Something went wrong. Please try again.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -37,7 +31,7 @@ public struct PaymentErrorView: View {
             
             Spacer()
             
-            Button(action: { onRetry?() }) {
+            Button(action: onRetry) {
                 HStack(spacing: 8) {
                     Image(systemName: "xmark")
                     Text("Close")
@@ -57,5 +51,5 @@ public struct PaymentErrorView: View {
 }
 
 #Preview {
-    PaymentErrorView()
+    PaymentErrorView(onRetry: {})
 }
