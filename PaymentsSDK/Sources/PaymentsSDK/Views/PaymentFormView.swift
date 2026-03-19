@@ -57,7 +57,6 @@ public struct PaymentFormView: View {
     @StateObject var viewModel: PaymentFormViewModel
     
     private let config: PaymentConfig
-    private let paymentClient: PaymentClient
     
     public let onPaymentComplete: (PaymentResult) -> Void
     
@@ -66,18 +65,8 @@ public struct PaymentFormView: View {
         onPaymentComplete: @escaping (PaymentResult) -> Void
     ) {
         self.config = config
-        self.paymentClient = PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey)
         self.onPaymentComplete = onPaymentComplete
-        self._viewModel = StateObject(wrappedValue: PaymentFormViewModel(config: config, paymentClient: PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey), onPaymentComplete: onPaymentComplete))
-    }
-    
-    public func handleCustomURL(_ url: URL) {
-        viewModel.safariURL = nil
-        if url.absoluteString.starts(with: "paymentgateway:///payments/success") {
-            viewModel.showSuccess = true
-        } else {
-            viewModel.showError = true
-        }
+        self._viewModel = StateObject(wrappedValue: PaymentFormViewModel(config: config, paymentClient: PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey)))
     }
     
     private var cardBrand: CardBrand {
@@ -176,28 +165,19 @@ public struct PaymentFormView: View {
         }
         .padding(.top, 40)
         .background(Color(red: 0.98, green: 0.98, blue: 0.99))
-        .fullScreenCover(isPresented: Binding(
-            get: { viewModel.showSuccess },
-            set: { viewModel.showSuccess = $0 }
-        )) {
+        .fullScreenCover(isPresented: $viewModel.showSuccess) {
             PaymentSuccessView(onDone: {
                 onPaymentComplete(.success)
             })
         }
-        .alert("Error", isPresented: Binding(
-            get: { viewModel.showAlert },
-            set: { viewModel.showAlert = $0 }
-        )) {
+        .alert("Error", isPresented: $viewModel.showAlert) {
             Button("OK") {
                 onPaymentComplete(.cancelled)
             }
         } message: {
             Text("Something went wrong. Please try again.")
         }
-        .fullScreenCover(isPresented: Binding(
-            get: { viewModel.showError },
-            set: { viewModel.showError = $0 }
-        )) {
+        .fullScreenCover(isPresented: $viewModel.showError) {
             PaymentErrorView(onRetry: {
                 onPaymentComplete(.failure)
             })
@@ -365,6 +345,15 @@ public struct PaymentFormView: View {
             result += String(char)
         }
         return result
+    }
+    
+    private func handleCustomURL(_ url: URL) {
+        viewModel.safariURL = nil
+        if url.absoluteString.starts(with: "\(config.deepLinkScheme):///payments/success") {
+            viewModel.showSuccess = true
+        } else {
+            viewModel.showError = true
+        }
     }
 }
 

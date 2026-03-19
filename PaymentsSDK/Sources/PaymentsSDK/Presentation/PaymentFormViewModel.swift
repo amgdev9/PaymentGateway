@@ -20,16 +20,13 @@ public final class PaymentFormViewModel: ObservableObject {
     
     private let config: PaymentConfig
     private let paymentClient: PaymentClient
-    let onPaymentComplete: (PaymentResult) -> Void
     
     init(
         config: PaymentConfig,
-        paymentClient: PaymentClient,
-        onPaymentComplete: @escaping (PaymentResult) -> Void
+        paymentClient: PaymentClient
     ) {
         self.config = config
         self.paymentClient = paymentClient
-        self.onPaymentComplete = onPaymentComplete
     }
     
     func performPayment() {
