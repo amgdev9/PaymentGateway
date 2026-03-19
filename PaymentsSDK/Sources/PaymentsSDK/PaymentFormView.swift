@@ -1,12 +1,21 @@
 import SwiftUI
+import SafariServices
 
 public struct PaymentFormView: View {
-    @State private var cardNumber: String = ""
-    @State private var expiryDate: String = ""
-    @State private var cvv: String = ""
+    @State private var cardNumber: String = "5588 6861 1642 6417"
+    @State private var expiryDate: String = "11/30"
+    @State private var cvv: String = "123"
     @State private var isProcessing: Bool = false
     @State private var showSuccess = false
     @State private var showError = false
+    @State private var safariURL: URL?
+    @State private var paymentError: Error?
+    
+    private let paymentClient = PaymentClient(
+        publicApiKey: "pk_sbox_gnrjo6pl5azfmgdnrfrbbejo7ev",
+        secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4"
+    )
+    private let baseURL = "https://example.com"
     
     public var onPaymentComplete: ((Result<Void, Error>) -> Void)?
     public var onDismiss: (() -> Void)?
@@ -76,8 +85,17 @@ public struct PaymentFormView: View {
         }
         .fullScreenCover(isPresented: $showError) {
             PaymentErrorView(onRetry: {
-                onPaymentComplete?(.failure(NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment failed"])))
+                onPaymentComplete?(.failure(paymentError ?? NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment failed"])))
             })
+        }
+        .fullScreenCover(isPresented: Binding(
+            get: { safariURL != nil },
+            set: { if !$0 { safariURL = nil } }
+        )) {
+            if let url = safariURL {
+                SafariView(url: url)
+                    .ignoresSafeArea()
+            }
         }
     }
     
@@ -228,18 +246,60 @@ public struct PaymentFormView: View {
     
     private func performPayment() {
         isProcessing = true
+        let client = paymentClient
+        let successURL = "\(baseURL)/payments/success"
+        let failureURL = "\(baseURL)/payments/fail"
         
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            isProcessing = false
-            let cardNumber = cardNumber.replacingOccurrences(of: " ", with: "")
-            if cardNumber.hasSuffix("0000") {
+            do {
+                let cardNumberCleaned = cardNumber.replacingOccurrences(of: " ", with: "")
+                let expiryParts = expiryDate.split(separator: "/")
+                let expiryMonth = Int(expiryParts[0]) ?? 1
+                let expiryYear = 2000 + (Int(expiryParts[1]) ?? 25)
+                
+                let tokenRequest = CardTokenRequest(
+                    number: cardNumberCleaned,
+                    expiryMonth: expiryMonth,
+                    expiryYear: expiryYear,
+                    cvv: cvv
+                )
+                
+                let tokenResponse = try await client.createCardToken(request: tokenRequest)
+                
+                let paymentResponse = try await client.createPayment(
+                    token: tokenResponse.token,
+                    successURL: successURL,
+                    failureURL: failureURL,
+                    price: 60
+                )
+                
+                isProcessing = false
+                
+                if paymentResponse.status == "Authorized" {
+                    showSuccess = true
+                } else if paymentResponse.status == "Pending", let redirectURL = paymentResponse.links?.redirect?.href, let url = URL(string: redirectURL) {
+                    safariURL = url
+                } else {
+                    paymentError = NSError(domain: "PaymentError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Payment status: \(paymentResponse.status)"])
+                    showError = true
+                }
+            } catch {
+                isProcessing = false
+                paymentError = error
                 showError = true
-            } else {
-                showSuccess = true
             }
         }
     }
+}
+
+struct SafariView: UIViewControllerRepresentable {
+    let url: URL
+    
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        SFSafariViewController(url: url)
+    }
+    
+    func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
 }
 
 #Preview {
