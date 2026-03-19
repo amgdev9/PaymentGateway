@@ -20,33 +20,6 @@ public struct PaymentConfig {
     }
 }
 
-public enum CardBrand {
-    case visa
-    case mastercard
-    case unknown
-    
-    var imageName: String? {
-        switch self {
-        case .visa: return "visa"
-        case .mastercard: return "mastercard"
-        case .unknown: return nil
-        }
-    }
-}
-
-struct CardBrandImage: View {
-    let brand: CardBrand
-    
-    var body: some View {
-        if let imageName = brand.imageName {
-            Image(resource: imageName, ofType: "png")
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 48, height: 32)
-        }
-    }
-}
-
 public enum PaymentResult {
     case success
     case failure
@@ -67,12 +40,7 @@ public struct PaymentFormView: View {
         self.onPaymentComplete = onPaymentComplete
         self._viewModel = StateObject(wrappedValue: PaymentFormViewModel(
             config: config,
-            paymentClient: PaymentClient(
-                baseURL: config.baseURL,
-                publicApiKey: config.publicApiKey,
-                secretApiKey: config.secretApiKey,
-                session: .init(configuration: .default)
-            )
+            session: .init(configuration: .default)
         ))
     }
     
@@ -95,7 +63,8 @@ public struct PaymentFormView: View {
             
             VStack(spacing: 16) {
                 cardNumberField
-                expiryAndCVVFields
+                expiryDateField
+                cvvField
             }
             .padding(.horizontal, 24)
             
@@ -105,37 +74,35 @@ public struct PaymentFormView: View {
         }
         .padding(.top, 40)
         .background(Color(red: 0.98, green: 0.98, blue: 0.99))
-        .fullScreenCover(isPresented: $viewModel.showSuccess) {
+        .fullScreenCover(isPresented: $viewModel.showSuccessSheet) {
             PaymentSuccessView(onDone: {
                 onPaymentComplete(.success)
             })
         }
-        .alert("Error", isPresented: $viewModel.showAlert) {
+        .alert("Error", isPresented: $viewModel.showErrorAlert) {
             Button("OK") {
                 onPaymentComplete(.cancelled)
             }
         } message: {
             Text("Something went wrong. Please try again.")
         }
-        .fullScreenCover(isPresented: $viewModel.showError) {
+        .fullScreenCover(isPresented: $viewModel.showErrorSheet) {
             PaymentErrorView(onRetry: {
                 onPaymentComplete(.failure)
             })
         }
         .fullScreenCover(isPresented: Binding(
-            get: { viewModel.safariURL != nil },
-            set: { if !$0 { viewModel.safariURL = nil } }
+            get: { viewModel.browserUrl != nil },
+            set: { if !$0 { viewModel.browserUrl = nil } }
         )) {
-            if let url = viewModel.safariURL {
+            if let url = viewModel.browserUrl {
                 SafariView(url: url) {
-                    viewModel.safariURL = nil
+                    viewModel.browserUrl = nil
                 }
                 .ignoresSafeArea()
             }
         }
-        .onOpenURL { url in
-            handleCustomURL(url)
-        }
+        .onOpenURL(perform: viewModel.handleCustomURL)
     }
     
     private var headerSection: some View {
@@ -166,19 +133,18 @@ public struct PaymentFormView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(viewModel.isValidCardNumber && !viewModel.cardNumber.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                            .stroke(viewModel.isValidCardNumber ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
                     )
-                    .onChange(of: viewModel.cardNumber) { newValue in
-                        let filtered = newValue.filter { $0.isNumber }
-                        if filtered.count > 16 {
-                            viewModel.cardNumber = String(filtered.prefix(16))
-                        } else {
-                            viewModel.cardNumber = filtered
-                        }
-                        viewModel.cardNumber = viewModel.formatCardNumber(viewModel.cardNumber)
+                    .onChange(of: viewModel.cardNumber) { _ in
+                        viewModel.formatCardNumber()
                     }
                 
-                CardBrandImage(brand: viewModel.cardBrand)
+                if let imageName = cardBrandImageName {
+                    Image(resource: imageName, ofType: "png")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 48, height: 32)
+                }
             }
             
             Text("Enter a valid card number")
@@ -187,73 +153,70 @@ public struct PaymentFormView: View {
         }
     }
     
-    private var expiryAndCVVFields: some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Expiry Date")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                
-                TextField("MM/YY", text: $viewModel.expiryDate)
-                    .keyboardType(.numberPad)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(16)
-                    .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(viewModel.isValidExpiryDate && !viewModel.expiryDate.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
-                    )
-                    .onChange(of: viewModel.expiryDate) { newValue in
-                        let filtered = newValue.filter { $0.isNumber }
-                        if filtered.count > 4 {
-                            viewModel.expiryDate = String(filtered.prefix(4))
-                        } else {
-                            viewModel.expiryDate = filtered
-                        }
-                        if viewModel.expiryDate.count >= 2 && !viewModel.expiryDate.contains("/") {
-                            let month = String(viewModel.expiryDate.prefix(2))
-                            let year = String(viewModel.expiryDate.dropFirst(2))
-                            viewModel.expiryDate = "\(month)/\(year)"
-                        }
-                    }
-                
-                Text("MM/YY format")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+    private var cardBrandImageName: String? {
+        switch viewModel.cardBrand {
+        case .visa: return "visa"
+        case .mastercard: return "mastercard"
+        case .unknown: return nil
+        }
+    }
+    
+    private var expiryDateField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Expiry Date")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
             
-            VStack(alignment: .leading, spacing: 8) {
-                Text("CVV")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                
-                SecureField("***", text: $viewModel.cvv)
-                    .keyboardType(.numberPad)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(16)
-                    .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(viewModel.isValidCVV && !viewModel.cvv.isEmpty ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
-                    )
-                    .onChange(of: viewModel.cvv) { newValue in
-                        let filtered = newValue.filter { $0.isNumber }
-                        viewModel.cvv = String(filtered.prefix(4))
-                    }
-                
-                Text("3-4 digits")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            TextField("MM/YY", text: $viewModel.expiryDate)
+                .keyboardType(.numberPad)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(16)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(viewModel.isValidExpiryDate ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                )
+                .onChange(of: viewModel.expiryDate) { _ in
+                    viewModel.formatExpiryDate()
+                }
+            
+            Text("MM/YY format")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+    
+    private var cvvField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("CVV")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+            
+            SecureField("***", text: $viewModel.cvv)
+                .keyboardType(.numberPad)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(16)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(viewModel.isValidCVV ? Color.green.opacity(0.5) : Color.gray.opacity(0.2), lineWidth: 1)
+                )
+                .onChange(of: viewModel.cvv) { _ in
+                    viewModel.formatCVV()
+                }
+            
+            Text("3-4 digits")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
     
     private var payButton: some View {
-        Button(action: { viewModel.performPayment() }) {
+        Button(action: viewModel.performPayment) {
             HStack(spacing: 8) {
                 if viewModel.isProcessing {
                     ProgressView()
@@ -274,15 +237,6 @@ public struct PaymentFormView: View {
         .disabled(!viewModel.isFormValid || viewModel.isProcessing)
         .padding(.horizontal, 24)
         .padding(.bottom, 32)
-    }
-    
-    private func handleCustomURL(_ url: URL) {
-        viewModel.safariURL = nil
-        if url.absoluteString.starts(with: "\(config.deepLinkScheme):///payments/success") {
-            viewModel.showSuccess = true
-        } else {
-            viewModel.showError = true
-        }
     }
 }
 

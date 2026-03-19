@@ -1,32 +1,46 @@
 import Foundation
 import SwiftUI
 
+enum CardBrand {
+    case visa
+    case mastercard
+    case unknown
+}
+
 @MainActor
-public final class PaymentFormViewModel: ObservableObject {
+final class PaymentFormViewModel: ObservableObject {
     #if USE_ERROR_TEST_DATA
-    @Published public var cardNumber: String = "4243 7542 7170 0719"
-    @Published public var expiryDate: String = "06/30"
-    @Published public var cvv: String = "100"
+    @Published var cardNumber: String = "4243 7542 7170 0719"
+    @Published var expiryDate: String = "06/30"
+    @Published var cvv: String = "100"
     #else
-    @Published public var cardNumber: String = "4242 4242 4242 4242"
-    @Published public var expiryDate: String = "06/30"
-    @Published public var cvv: String = "100"
+    @Published var cardNumber: String = "4242 4242 4242 4242"
+    @Published var expiryDate: String = "06/30"
+    @Published var cvv: String = "100"
     #endif
-    @Published public var isProcessing: Bool = false
-    @Published public var showSuccess: Bool = false
-    @Published public var showAlert: Bool = false
-    @Published public var showError: Bool = false
-    @Published public var safariURL: URL?
+    @Published var isProcessing: Bool = false
+    @Published var showSuccessSheet: Bool = false
+    @Published var showErrorAlert: Bool = false
+    @Published var showErrorSheet: Bool = false
+    @Published var browserUrl: URL?
     
     private let config: PaymentConfig
     private let paymentClient: PaymentClient
     
+    private var successURL: String { "\(config.deepLinkScheme):///payments/success" }
+    private var failureURL: String { "\(config.deepLinkScheme):///payments/fail" }
+    
     init(
         config: PaymentConfig,
-        paymentClient: PaymentClient
+        session: URLSession
     ) {
         self.config = config
-        self.paymentClient = paymentClient
+        self.paymentClient = PaymentClient(
+            baseURL: config.baseURL,
+            publicApiKey: config.publicApiKey,
+            secretApiKey: config.secretApiKey,
+            session: .init(configuration: .default)
+        )
     }
     
     var cardBrand: CardBrand {
@@ -67,6 +81,7 @@ public final class PaymentFormViewModel: ObservableObject {
     }
     
     var isValidCardNumber: Bool {
+        if cardNumber.isEmpty { return false }
         let cleaned = cardNumber.replacingOccurrences(of: " ", with: "")
         
         switch cardBrand {
@@ -78,6 +93,7 @@ public final class PaymentFormViewModel: ObservableObject {
     }
     
     var isValidExpiryDate: Bool {
+        if expiryDate.isEmpty { return false }
         let cleaned = expiryDate.replacingOccurrences(of: "/", with: "")
         guard cleaned.count == 4, cleaned.allSatisfy({ $0.isNumber }) else { return false }
         
@@ -100,21 +116,44 @@ public final class PaymentFormViewModel: ObservableObject {
         isValidCardNumber && isValidExpiryDate && isValidCVV
     }
     
-    func formatCardNumber(_ number: String) -> String {
+    func formatCardNumber() {
+        let filtered = cardNumber.filter { $0.isNumber }
+        if filtered.count > 16 {
+            cardNumber = String(filtered.prefix(16))
+        } else {
+            cardNumber = filtered
+        }
         var result = ""
-        for (index, char) in number.enumerated() {
+        for (index, char) in cardNumber.enumerated() {
             if index > 0 && index % 4 == 0 {
                 result += " "
             }
             result += String(char)
         }
-        return result
+        cardNumber = result
+    }
+    
+    func formatExpiryDate() {
+        let filtered = expiryDate.filter { $0.isNumber }
+        if filtered.count > 4 {
+            expiryDate = String(filtered.prefix(4))
+        } else {
+            expiryDate = filtered
+        }
+        if expiryDate.count >= 2 && !expiryDate.contains("/") {
+            let month = String(expiryDate.prefix(2))
+            let year = String(expiryDate.dropFirst(2))
+            expiryDate = "\(month)/\(year)"
+        }
+    }
+    
+    func formatCVV() {
+        let filtered = cvv.filter { $0.isNumber }
+        cvv = String(filtered.prefix(4))
     }
     
     func performPayment() {
         isProcessing = true
-        let successURL = "\(config.deepLinkScheme):///payments/success"
-        let failureURL = "\(config.deepLinkScheme):///payments/fail"
         let cardNumberCleaned = cardNumber.replacingOccurrences(of: " ", with: "")
         let expiryParts = expiryDate.split(separator: "/")
         let expiryMonth = Int(expiryParts[0]) ?? 1
@@ -146,19 +185,28 @@ public final class PaymentFormViewModel: ObservableObject {
                 )
                 
                 if paymentResponse.status == .authorized {
-                    showSuccess = true
+                    showSuccessSheet = true
                     return
                 }
                 
                 guard paymentResponse.status == .pending, let redirectURL = paymentResponse.links?.redirect?.href, let url = URL(string: redirectURL) else {
-                    showAlert = true
+                    showErrorAlert = true
                     return
                 }
                 
-                safariURL = url
+                browserUrl = url
             } catch {
-                showAlert = true
+                showErrorAlert = true
             }
+        }
+    }
+    
+    func handleCustomURL(_ url: URL) {
+        browserUrl = nil
+        if url.absoluteString.starts(with: successURL) {
+            showSuccessSheet = true
+        } else {
+            showErrorSheet = true
         }
     }
 }

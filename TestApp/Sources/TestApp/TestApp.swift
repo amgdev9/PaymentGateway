@@ -10,74 +10,19 @@ public struct ContentView: View {
     
     public var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.1, green: 0.2, blue: 0.4),
-                    Color(red: 0.2, green: 0.3, blue: 0.5),
-                    Color(red: 0.1, green: 0.15, blue: 0.25)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            backgroundGradient
             
             VStack(spacing: 40) {
                 Spacer()
                 
-                VStack(spacing: 16) {
-                    Image(systemName: "creditcard.circle.fill")
-                        .font(.system(size: 80))
-                        .foregroundStyle(.white.opacity(0.9))
-                    
-                    Text("Payment Gateway")
-                        .font(.largeTitle.weight(.bold))
-                        .foregroundStyle(.white)
-                    
-                    Text("Secure and fast payments")
-                        .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.7))
-                }
+                headerSection
                 
                 Spacer()
                 
-                Button(action: { showPayment = true }) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "arrow.right.circle.fill")
-                            .font(.title3)
-                        Text("Start Payment")
-                            .font(.headline.weight(.semibold))
-                    }
-                    .foregroundStyle(Color(red: 0.1, green: 0.2, blue: 0.4))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-                    .background(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
-                }
-                .padding(.horizontal, 32)
-                .padding(.bottom, 60)
+                startPaymentButton
             }
             
-            VStack {
-                Spacer()
-                
-                VStack(spacing: 12) {
-                    Image(systemName: isSuccess ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(isSuccess ? .green : .red)
-                    
-                    Text(isSuccess ? "Payment Successful!" : "Payment Failed")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                }
-                .padding(24)
-                .background(.ultraThinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .padding(.horizontal, 32)
-                .padding(.bottom, 100)
-            }
-            .opacity(showResult ? 1 : 0)
-            .animation(.easeInOut(duration: 0.3), value: showResult)
+            resultOverlay
         }
         .fullScreenCover(isPresented: $showPayment) {
             PaymentFormView(
@@ -87,30 +32,104 @@ public struct ContentView: View {
                     baseURL: "https://khiiqvnx.api.sandbox.checkout.com",
                     deepLinkScheme: "paymentgateway"
                 ),
-                onPaymentComplete: { result in
-                    showPayment = false
-                    switch result {
-                    case .success:
-                        withAnimation {
-                            isSuccess = true
-                            showResult = true
-                        }
-                    case .failure:
-                        withAnimation {
-                            isSuccess = false
-                            showResult = true
-                        }
-                    case .cancelled:
-                        return
-                    }
+                onPaymentComplete: handlePaymentResult
+            )
+        }
+    }
+    
+    private var backgroundGradient: some View {
+        LinearGradient(
+            colors: [
+                Color(red: 0.1, green: 0.2, blue: 0.4),
+                Color(red: 0.2, green: 0.3, blue: 0.5),
+                Color(red: 0.1, green: 0.15, blue: 0.25)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        .ignoresSafeArea()
+    }
+    
+    private var headerSection: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "creditcard.circle.fill")
+                .font(.system(size: 80))
+                .foregroundStyle(.white.opacity(0.9))
+            
+            Text("Payment Gateway")
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(.white)
+            
+            Text("Secure and fast payments")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.7))
+        }
+    }
+    
+    private var startPaymentButton: some View {
+        Button(action: { showPayment = true }) {
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.right.circle.fill")
+                    .font(.title3)
+                Text("Start Payment")
+                    .font(.headline.weight(.semibold))
+            }
+            .foregroundStyle(Color(red: 0.1, green: 0.2, blue: 0.4))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 18)
+            .background(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .shadow(color: .black.opacity(0.2), radius: 10, y: 5)
+        }
+        .padding(.horizontal, 32)
+        .padding(.bottom, 60)
+    }
+    
+    private var resultOverlay: some View {
+        VStack {
+            Spacer()
+            
+            VStack(spacing: 12) {
+                Image(systemName: isSuccess ? "checkmark.circle.fill" : "xmark.circle.fill")
+                    .font(.system(size: 40))
+                    .foregroundStyle(isSuccess ? .green : .red)
+                
+                Text(isSuccess ? "Payment Successful!" : "Payment Failed")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+            }
+            .padding(24)
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .padding(.horizontal, 32)
+            .padding(.bottom, 100)
+        }
+        .opacity(showResult ? 1 : 0)
+        .animation(.easeInOut(duration: 0.3), value: showResult)
+    }
+    
+    private func handlePaymentResult(_ result: PaymentResult) {
+        showPayment = false
+        switch result {
+        case .success:
+            withAnimation {
+                isSuccess = true
+                showResult = true
+            }
+        case .failure:
+            withAnimation {
+                isSuccess = false
+                showResult = true
+            }
+        case .cancelled:
+            return
+        }
 
-                    Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 3_000_000_000)
-                        withAnimation {
-                            showResult = false
-                        }
-                    }
-                })
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            withAnimation {
+                showResult = false
+            }
         }
     }
 }
