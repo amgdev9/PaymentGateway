@@ -1,11 +1,11 @@
 import Foundation
 
-public struct CardTokenRequest: Codable {
-    public let type: String
-    public let number: String
-    public let expiryMonth: Int
-    public let expiryYear: Int
-    public let cvv: String
+struct CardTokenRequest: Codable {
+    let type: String
+    let number: String
+    let expiryMonth: Int
+    let expiryYear: Int
+    let cvv: String
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -14,26 +14,14 @@ public struct CardTokenRequest: Codable {
         case expiryYear = "expiry_year"
         case cvv
     }
-
-    public init(number: String, expiryMonth: Int, expiryYear: Int, cvv: String) {
-        self.type = "card"
-        self.number = number
-        self.expiryMonth = expiryMonth
-        self.expiryYear = expiryYear
-        self.cvv = cvv
-    }
 }
 
-public struct CardTokenResponse: Codable {
-    public let token: String
-
-    public init(token: String) {
-        self.token = token
-    }
+struct CardTokenResponse: Codable {
+    let token: String
 }
 
 extension PaymentClient {
-    public func createCardToken(request: CardTokenRequest) async throws -> CardTokenResponse {
+    func createCardToken(request: CardTokenRequest) async throws -> CardTokenResponse {
         guard let url = URL(string: "\(baseURL)/tokens") else {
             throw PaymentClientError.invalidURL
         }

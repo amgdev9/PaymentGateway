@@ -1,21 +1,21 @@
 import Foundation
 
-public struct PaymentSource: Codable {
-    public let type: String
-    public let token: String
+struct PaymentSource: Codable {
+    let type: String
+    let token: String
 }
 
-public struct ThreeDS: Codable {
-    public let enabled: Bool
+struct ThreeDS: Codable {
+    let enabled: Bool
 }
 
-public struct PaymentRequest: Codable {
-    public let source: PaymentSource
-    public let amount: Int
-    public let currency: String
-    public let `3ds`: ThreeDS
-    public let successUrl: String
-    public let failureUrl: String
+struct PaymentRequest: Codable {
+    let source: PaymentSource
+    let amount: Int
+    let currency: String
+    let `3ds`: ThreeDS
+    let successUrl: String
+    let failureUrl: String
 
     enum CodingKeys: String, CodingKey {
         case source
@@ -27,9 +27,9 @@ public struct PaymentRequest: Codable {
     }
 }
 
-public struct PaymentResponse: Codable {
-    public let status: String
-    public let links: Links?
+struct PaymentResponse: Codable {
+    let status: String
+    let links: Links?
 
     enum CodingKeys: String, CodingKey {
         case status
@@ -37,24 +37,16 @@ public struct PaymentResponse: Codable {
     }
 }
 
-public struct Links: Codable {
-    public let redirect: Redirect?
-
-    enum CodingKeys: String, CodingKey {
-        case redirect = "redirect"
-    }
+struct Links: Codable {
+    let redirect: Redirect?
 }
 
-public struct Redirect: Codable {
-    public let href: String
-
-    enum CodingKeys: String, CodingKey {
-        case href = "href"
-    }
+struct Redirect: Codable {
+    let href: String
 }
 
 extension PaymentClient {
-    public func createPayment(
+    func createPayment(
         token: String,
         successURL: String,
         failureURL: String,

@@ -378,6 +378,7 @@ public struct PaymentFormView: View {
                 let expiryYear = 2000 + (Int(expiryParts[1]) ?? 25)
                 
                 let tokenRequest = CardTokenRequest(
+                    type: "card",
                     number: cardNumberCleaned,
                     expiryMonth: expiryMonth,
                     expiryYear: expiryYear,

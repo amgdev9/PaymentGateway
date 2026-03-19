@@ -1,12 +1,12 @@
 import Foundation
 
-public enum PaymentClientError: Error {
+enum PaymentClientError: Error {
     case invalidURL
     case networkError(Error)
     case invalidResponse(statusCode: Int, body: String?)
     case decodingError(Error)
     
-    public var localizedDescription: String {
+    var localizedDescription: String {
         switch self {
         case .invalidURL:
             return "Invalid URL"
@@ -27,16 +27,15 @@ public enum PaymentClientError: Error {
     }
 }
 
-public final class PaymentClient {
+final class PaymentClient {
     let baseURL: String
-    let session: URLSession
+    let session: URLSession = .init(configuration: .default)
     let publicApiKey: String
     let secretApiKey: String
-
-    public init(baseURL: String, publicApiKey: String, secretApiKey: String, session: URLSession = .shared) {
+    
+    init(baseURL: String, publicApiKey: String, secretApiKey: String) {
         self.baseURL = baseURL
         self.publicApiKey = publicApiKey
         self.secretApiKey = secretApiKey
-        self.session = session
     }
 }
