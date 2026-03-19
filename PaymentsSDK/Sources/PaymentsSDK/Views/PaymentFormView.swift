@@ -49,7 +49,7 @@ struct CardBrandImage: View {
 
 public enum PaymentResult {
     case success
-    case failure(Error)
+    case failure
     case cancelled
 }
 
@@ -72,11 +72,11 @@ public struct PaymentFormView: View {
     private let config: PaymentConfig
     private let paymentClient: PaymentClient
     
-    public var onPaymentComplete: ((PaymentResult) -> Void)?
+    public let onPaymentComplete: (PaymentResult) -> Void
     
     public init(
         config: PaymentConfig,
-        onPaymentComplete: ((PaymentResult) -> Void)? = nil
+        onPaymentComplete: @escaping (PaymentResult) -> Void
     ) {
         self.config = config
         self.paymentClient = PaymentClient(baseURL: config.baseURL, publicApiKey: config.publicApiKey, secretApiKey: config.secretApiKey)
@@ -162,7 +162,7 @@ public struct PaymentFormView: View {
     public var body: some View {
         VStack(spacing: 24) {
             HStack {
-                Button(action: { onPaymentComplete?(.cancelled) }) {
+                Button(action: { onPaymentComplete(.cancelled) }) {
                     Image(systemName: "xmark")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.secondary)
@@ -190,19 +190,19 @@ public struct PaymentFormView: View {
         .background(Color(red: 0.98, green: 0.98, blue: 0.99))
         .fullScreenCover(isPresented: $showSuccess) {
             PaymentSuccessView(onDone: {
-                onPaymentComplete?(.success)
+                onPaymentComplete(.success)
             })
         }
         .alert("Error", isPresented: $showAlert) {
             Button("OK") {
-                onPaymentComplete?(.cancelled)
+                onPaymentComplete(.cancelled)
             }
         } message: {
             Text("Something went wrong. Please try again.")
         }
         .fullScreenCover(isPresented: $showError) {
             PaymentErrorView(onRetry: {
-                onPaymentComplete?(.cancelled)
+                onPaymentComplete(.failure)
             })
         }
         .fullScreenCover(isPresented: Binding(
@@ -427,5 +427,5 @@ public struct PaymentFormView: View {
         secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4",
         baseURL: "https://khiiqvnx.api.sandbox.checkout.com",
         deepLinkScheme: "paymentgateway"
-    ))
+    ), onPaymentComplete: { _ in })
 }
