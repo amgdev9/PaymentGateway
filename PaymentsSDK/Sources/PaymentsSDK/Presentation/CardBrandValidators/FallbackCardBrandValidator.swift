@@ -1,9 +1,11 @@
 import Foundation
 
 final class FallbackCardBrandValidator: CardBrandValidator {
-    var cardBrand: CardBrand { .unknown }
+    var cardBrand: CardBrand {
+        .unknown
+    }
 
-    func matches(cardNumber: String) -> Bool {
+    func matches(cardNumber _: String) -> Bool {
         true
     }
 

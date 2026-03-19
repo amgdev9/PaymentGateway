@@ -12,13 +12,13 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(path: "../PaymentsSDK")
+        .package(path: "../PaymentsSDK"),
     ],
     targets: [
         .target(
             name: "TestApp",
             dependencies: [
-                .product(name: "PaymentsSDK", package: "PaymentsSDK")
+                .product(name: "PaymentsSDK", package: "PaymentsSDK"),
             ]
         ),
     ]

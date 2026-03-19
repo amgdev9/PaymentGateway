@@ -10,7 +10,7 @@ public struct PaymentConfig {
     public let secretApiKey: String
     public let baseURL: String
     public let deepLinkScheme: String
-    
+
     public init(
         publicApiKey: String,
         secretApiKey: String,
@@ -39,22 +39,22 @@ public enum PaymentResult {
 /// - Parameter onPaymentComplete: Callback invoked when the payment flow completes with the result.
 public struct PaymentFormView: View {
     @StateObject private var viewModel: PaymentFormViewModel
-    
+
     private let config: PaymentConfig
     private let onPaymentComplete: (PaymentResult) -> Void
-    
+
     public init(
         config: PaymentConfig,
         onPaymentComplete: @escaping (PaymentResult) -> Void
     ) {
         self.config = config
         self.onPaymentComplete = onPaymentComplete
-        self._viewModel = StateObject(wrappedValue: PaymentFormViewModel(
+        _viewModel = StateObject(wrappedValue: PaymentFormViewModel(
             config: config,
             session: .init(configuration: .default)
         ))
     }
-    
+
     public var body: some View {
         VStack(spacing: 24) {
             HStack {
@@ -69,18 +69,18 @@ public struct PaymentFormView: View {
                 Spacer()
             }
             .padding(.horizontal, 24)
-            
+
             headerSection
-            
+
             VStack(spacing: 16) {
                 cardNumberField
                 expiryDateField
                 cvvField
             }
             .padding(.horizontal, 24)
-            
+
             Spacer()
-            
+
             payButton
         }
         .padding(.top, 40)
@@ -115,25 +115,25 @@ public struct PaymentFormView: View {
         }
         .onOpenURL(perform: viewModel.handleCustomURL)
     }
-    
+
     private var headerSection: some View {
         VStack(spacing: 8) {
             Image(systemName: "creditcard.fill")
                 .font(.system(size: 48))
                 .foregroundStyle(.linearGradient(colors: [Color(red: 0.13, green: 0.44, blue: 0.87), Color(red: 0.32, green: 0.67, blue: 0.95)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            
+
             Text("Enter Payment Details")
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
         }
     }
-    
+
     private var cardNumberField: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Card Number")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
-            
+
             HStack(spacing: 12) {
                 TextField("1234 5678 9012 3456", text: $viewModel.cardNumber)
                     .keyboardType(.numberPad)
@@ -149,7 +149,7 @@ public struct PaymentFormView: View {
                     .onChange(of: viewModel.cardNumber) { _ in
                         viewModel.formatCardNumber()
                     }
-                
+
                 if let imageName = cardBrandImageName {
                     Image(resource: imageName, ofType: "png")
                         .resizable()
@@ -157,13 +157,13 @@ public struct PaymentFormView: View {
                         .frame(width: 48, height: 32)
                 }
             }
-            
+
             Text("Enter a valid card number")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
-    
+
     private var cardBrandImageName: String? {
         switch viewModel.cardBrand {
         case .visa: return "visa"
@@ -171,13 +171,13 @@ public struct PaymentFormView: View {
         case .unknown: return nil
         }
     }
-    
+
     private var expiryDateField: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Expiry Date")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
-            
+
             TextField("MM/YY", text: $viewModel.expiryDate)
                 .keyboardType(.numberPad)
                 .textInputAutocapitalization(.never)
@@ -192,19 +192,19 @@ public struct PaymentFormView: View {
                 .onChange(of: viewModel.expiryDate) { _ in
                     viewModel.formatExpiryDate()
                 }
-            
+
             Text("MM/YY format")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
-    
+
     private var cvvField: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("CVV")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
-            
+
             SecureField("***", text: $viewModel.cvv)
                 .keyboardType(.numberPad)
                 .textInputAutocapitalization(.never)
@@ -219,13 +219,13 @@ public struct PaymentFormView: View {
                 .onChange(of: viewModel.cvv) { _ in
                     viewModel.formatCVV()
                 }
-            
+
             Text("3-4 digits")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
-    
+
     private var payButton: some View {
         Button(action: viewModel.performPayment) {
             HStack(spacing: 8) {

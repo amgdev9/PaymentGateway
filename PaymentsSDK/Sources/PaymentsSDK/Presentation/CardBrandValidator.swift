@@ -7,7 +7,7 @@ protocol CardBrandValidator {
     func isValidCVV(_ cvv: String) -> Bool
 }
 
-// For the sake of the test only Visa and Mastercard are implemented, but more card types can be easily added
+/// For the sake of the test only Visa and Mastercard are implemented, but more card types can be easily added
 enum CardBrand {
     case visa
     case mastercard

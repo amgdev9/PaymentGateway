@@ -1,7 +1,9 @@
 import Foundation
 
 final class VisaCardBrandValidator: CardBrandValidator {
-    var cardBrand: CardBrand { .visa }
+    var cardBrand: CardBrand {
+        .visa
+    }
 
     func matches(cardNumber: String) -> Bool {
         cardNumber.hasPrefix("4")

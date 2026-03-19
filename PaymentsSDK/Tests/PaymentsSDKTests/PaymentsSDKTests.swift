@@ -1,8 +1,8 @@
-import XCTest
 @testable import PaymentsSDK
+import XCTest
 
 final class PaymentsSDKTests: XCTestCase {
-    func testExample() throws {
+    func testExample() {
         // XCTest Documentation
         // https://developer.apple.com/documentation/xctest
 

@@ -35,7 +35,7 @@ extension PaymentClient {
         do {
             let (data, response) = try await session.data(for: urlRequest)
 
-            guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            guard let httpResponse = response as? HTTPURLResponse, (200 ... 299).contains(httpResponse.statusCode) else {
                 let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
                 throw PaymentClientError.invalidResponse(statusCode: statusCode)
             }

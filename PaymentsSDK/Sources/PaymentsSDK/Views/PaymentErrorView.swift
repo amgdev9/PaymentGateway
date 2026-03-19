@@ -2,35 +2,35 @@ import SwiftUI
 
 struct PaymentErrorView: View {
     let onRetry: () -> Void
-    
+
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            
+
             VStack(spacing: 16) {
                 ZStack {
                     Circle()
                         .fill(Color.red.opacity(0.1))
                         .frame(width: 100, height: 100)
-                    
+
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 60))
                         .foregroundStyle(.red)
                 }
-                
+
                 Text("Payment Failed")
                     .font(.title2.bold())
                     .foregroundStyle(.primary)
-                
+
                 Text("Something went wrong. Please try again.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
-            
+
             Spacer()
-            
+
             Button(action: onRetry) {
                 HStack(spacing: 8) {
                     Image(systemName: "xmark")
