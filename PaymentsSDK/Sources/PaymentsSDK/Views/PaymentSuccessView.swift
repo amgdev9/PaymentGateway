@@ -16,6 +16,8 @@ struct PaymentSuccessView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 60))
                         .foregroundStyle(.green)
+                        .accessibilityLabel("payment_success.accessibility.success".localized)
+                        .accessibilityRemoveTraits(.isSelected)
                 }
 
                 Text("payment_success.title".localized)

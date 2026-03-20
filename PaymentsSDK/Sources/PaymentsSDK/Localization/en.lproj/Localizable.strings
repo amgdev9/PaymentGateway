@@ -18,6 +18,7 @@
 "payment_success.title" = "Payment Successful";
 "payment_success.message" = "Your payment has been processed successfully.";
 "payment_success.done_button" = "Done";
+"payment_success.accessibility.success" = "Success";
 
 /* Payment Error View */
 "payment_error.title" = "Payment Failed";
