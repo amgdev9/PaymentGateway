@@ -74,17 +74,22 @@ public struct PaymentFormView: View {
                 Spacer()
             }
             .padding(.horizontal, 24)
-
-            headerSection
-
-            VStack(spacing: 16) {
-                cardNumberField
-                expiryDateField
-                cvvField
+            
+            ScrollView {
+                headerSection
+                
+                VStack(spacing: 16) {
+                    cardNumberField
+                    expiryDateField
+                    cvvField
+                }
+                .padding(.horizontal, 24)
+                
+                Spacer()
             }
-            .padding(.horizontal, 24)
-
-            Spacer()
+            .onTapGesture {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
 
             payButton
         }
@@ -145,6 +150,7 @@ public struct PaymentFormView: View {
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
         }
+        .padding(.bottom, 24)
     }
 
     private var cardNumberField: some View {
