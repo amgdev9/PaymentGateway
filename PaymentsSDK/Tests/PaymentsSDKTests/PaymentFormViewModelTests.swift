@@ -170,9 +170,18 @@ final class PaymentFormViewModelTests: XCTestCase {
     func testPerformPaymentNotCalledWhenFormInvalid() async {
         let testCases: [InvalidFormCase] = [
             InvalidFormCase(name: "emptyField", cardNumber: "", expiryDate: "", cvv: ""),
-            InvalidFormCase(name: "invalidCardNumber", cardNumber: "123", expiryDate: Self.nextYearExpiryDate(), cvv: "123"),
-            InvalidFormCase(name: "tooShortCVV", cardNumber: "4242 4242 4242 4242", expiryDate: Self.nextYearExpiryDate(), cvv: "12"),
-            InvalidFormCase(name: "expiredCard", cardNumber: "4242 4242 4242 4242", expiryDate: Self.lastYearExpiryDate(), cvv: "123")
+            InvalidFormCase(
+                name: "invalidCardNumber", cardNumber: "123",
+                expiryDate: Self.nextYearExpiryDate(), cvv: "123"
+            ),
+            InvalidFormCase(
+                name: "tooShortCVV", cardNumber: "4242 4242 4242 4242",
+                expiryDate: Self.nextYearExpiryDate(), cvv: "12"
+            ),
+            InvalidFormCase(
+                name: "expiredCard", cardNumber: "4242 4242 4242 4242",
+                expiryDate: Self.lastYearExpiryDate(), cvv: "123"
+            )
         ]
 
         for testCase in testCases {
@@ -215,7 +224,10 @@ final class PaymentFormViewModelTests: XCTestCase {
         viewModel.cardNumber = testCase.cardNumber
 
         // Assert
-        XCTAssertEqual(viewModel.cardBrand, testCase.expectedBrand, "Card brand should be \(testCase.expectedBrand) for case: \(testCase.name)")
+        XCTAssertEqual(
+            viewModel.cardBrand, testCase.expectedBrand,
+            "Card brand should be \(testCase.expectedBrand) for case: \(testCase.name)"
+        )
     }
 
     private static func nextYearExpiryDate() -> String {
