@@ -66,6 +66,43 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.showSuccessSheet, "showSuccessSheet should be true after success deep link")
     }
 
+    func testPerformPaymentWithFailureDeepLink() async {
+        // Arrange
+        var cancellables = Set<AnyCancellable>()
+        let viewModel = scenario(.success)
+        let failureDeepLink = URL(string: "paymentgateway:///payments/fail")!
+
+        let browserUrlExpectation = XCTestExpectation(description: "browserUrl is set")
+        viewModel.$browserUrl
+            .dropFirst()
+            .sink { url in
+                if url != nil {
+                    browserUrlExpectation.fulfill()
+                }
+            }
+            .store(in: &cancellables)
+
+        defer { cancellables.removeAll() }
+
+        viewModel.cardNumber = "4242 4242 4242 4242"
+        viewModel.expiryDate = Self.nextYearExpiryDate()
+        viewModel.cvv = "123"
+
+        // Act
+        viewModel.performPayment()
+
+        await fulfillment(of: [browserUrlExpectation], timeout: 2)
+
+        XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set for 3DS redirect")
+        XCTAssertFalse(viewModel.showErrorSheet, "showErrorSheet should be false before deep link")
+
+        viewModel.handleCustomURL(failureDeepLink)
+
+        // Assert
+        XCTAssertTrue(viewModel.showErrorSheet, "showErrorSheet should be true after failure deep link")
+        XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
+    }
+
     func testPerformPaymentWithTokenApiFailure() async {
         // Arrange
         var cancellables = Set<AnyCancellable>()
