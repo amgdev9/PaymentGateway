@@ -185,6 +185,7 @@ public struct PaymentFormView: View {
                         .resizable()
                         .aspectRatio(contentMode: .fit)
                         .frame(width: 48, height: 32)
+                        .accessibilityLabel(cardBrandAccessibilityLabel)
                 }
             }
 
@@ -199,6 +200,14 @@ public struct PaymentFormView: View {
         case .visa: return "visa"
         case .mastercard: return "mastercard"
         case .unknown: return nil
+        }
+    }
+
+    private var cardBrandAccessibilityLabel: String {
+        switch viewModel.cardBrand {
+        case .visa: return "payment_form.card_number.brand.visa".localized
+        case .mastercard: return "payment_form.card_number.brand.mastercard".localized
+        case .unknown: return ""
         }
     }
 

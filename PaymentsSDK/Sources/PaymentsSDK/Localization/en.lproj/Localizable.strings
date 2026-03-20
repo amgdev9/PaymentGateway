@@ -3,6 +3,8 @@
 "payment_form.card_number.label" = "Card Number";
 "payment_form.card_number.placeholder" = "1234 5678 9012 3456";
 "payment_form.card_number.validation_hint" = "Enter a valid card number";
+"payment_form.card_number.brand.visa" = "Visa";
+"payment_form.card_number.brand.mastercard" = "Mastercard";
 "payment_form.expiry_date.label" = "Expiry Date";
 "payment_form.expiry_date.placeholder" = "MM/YY";
 "payment_form.expiry_date.validation_hint" = "MM/YY format";
