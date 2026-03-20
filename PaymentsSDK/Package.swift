@@ -4,6 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "PaymentsSDK",
+    defaultLocalization: "en",
     platforms: [.iOS(.v15)],
     products: [
         .library(
@@ -15,7 +16,8 @@ let package = Package(
         .target(
             name: "PaymentsSDK",
             resources: [
-                .process("Resources")
+                .process("Resources"),
+                .process("Localization")
             ]
         ),
         .testTarget(

@@ -1,0 +1,31 @@
+/* Payment Form View */
+"payment_form.title" = "Enter Payment Details";
+"payment_form.card_number.label" = "Card Number";
+"payment_form.card_number.placeholder" = "1234 5678 9012 3456";
+"payment_form.card_number.validation_hint" = "Enter a valid card number";
+"payment_form.expiry_date.label" = "Expiry Date";
+"payment_form.expiry_date.placeholder" = "MM/YY";
+"payment_form.expiry_date.validation_hint" = "MM/YY format";
+"payment_form.cvv.label" = "CVV";
+"payment_form.cvv.placeholder" = "***";
+"payment_form.cvv.validation_hint" = "3-4 digits";
+"payment_form.pay_button" = "Pay Securely";
+"payment_form.error.title" = "Error";
+"payment_form.error.ok_button" = "OK";
+"payment_form.error.generic_message" = "Something went wrong. Please try again.";
+
+/* Payment Success View */
+"payment_success.title" = "Payment Successful";
+"payment_success.message" = "Your payment has been processed successfully.";
+"payment_success.done_button" = "Done";
+
+/* Payment Error View */
+"payment_error.title" = "Payment Failed";
+"payment_error.message" = "Something went wrong. Please try again.";
+"payment_error.close_button" = "Close";
+
+/* Payment Client Errors */
+"payment_client.error.invalid_url" = "Invalid URL";
+"payment_client.error.network" = "Network error: %@";
+"payment_client.error.invalid_response" = "Invalid response from server (status code: %@)";
+"payment_client.error.decoding" = "Failed to decode response: %@";

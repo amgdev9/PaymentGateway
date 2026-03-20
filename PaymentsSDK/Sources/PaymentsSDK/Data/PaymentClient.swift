@@ -9,13 +9,13 @@ enum PaymentClientError: Error {
     var localizedDescription: String {
         switch self {
         case .invalidURL:
-            return "Invalid URL"
+            return "payment_client.error.invalid_url".localized
         case let .networkError(error):
-            return "Network error: \(error.localizedDescription)"
+            return "payment_client.error.network".localized(with: error.localizedDescription)
         case let .invalidResponse(statusCode):
-            return "Invalid response from server (status code: \(statusCode))"
+            return "payment_client.error.invalid_response".localized(with: String(statusCode))
         case let .decodingError(error):
-            return "Failed to decode response: \(error.localizedDescription)"
+            return "payment_client.error.decoding".localized(with: error.localizedDescription)
         }
     }
 }

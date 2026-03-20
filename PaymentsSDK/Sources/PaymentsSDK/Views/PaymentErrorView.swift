@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PaymentErrorView: View {
-    let onRetry: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
         VStack(spacing: 24) {
@@ -18,11 +18,11 @@ struct PaymentErrorView: View {
                         .foregroundStyle(.red)
                 }
 
-                Text("Payment Failed")
+                Text("payment_error.title".localized)
                     .font(.title2.bold())
                     .foregroundStyle(.primary)
 
-                Text("Something went wrong. Please try again.")
+                Text("payment_error.message".localized)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -31,10 +31,10 @@ struct PaymentErrorView: View {
 
             Spacer()
 
-            Button(action: onRetry) {
+            Button(action: onClose) {
                 HStack(spacing: 8) {
                     Image(systemName: "xmark")
-                    Text("Close")
+                    Text("payment_error.close_button".localized)
                         .font(.headline.weight(.semibold))
                 }
                 .frame(maxWidth: .infinity)
@@ -51,5 +51,5 @@ struct PaymentErrorView: View {
 }
 
 #Preview {
-    PaymentErrorView(onRetry: {})
+    PaymentErrorView(onClose: {})
 }

@@ -96,19 +96,19 @@ public struct PaymentFormView: View {
             })
         }
         .alert(
-            "Error",
+            "payment_form.error.title".localized,
             isPresented: $viewModel.showErrorAlert,
             actions: {
-                Button("OK") {
+                Button("payment_form.error.ok_button".localized) {
                     onPaymentComplete(.cancelled)
                 }
             },
             message: {
-                Text("Something went wrong. Please try again.")
+                Text("payment_form.error.generic_message".localized)
             }
         )
         .fullScreenCover(isPresented: $viewModel.showErrorSheet) {
-            PaymentErrorView(onRetry: {
+            PaymentErrorView(onClose: {
                 onPaymentComplete(.failure)
             })
         }
@@ -141,7 +141,7 @@ public struct PaymentFormView: View {
                     )
                 )
 
-            Text("Enter Payment Details")
+            Text("payment_form.title".localized)
                 .font(.title2.bold())
                 .foregroundStyle(.primary)
         }
@@ -149,12 +149,12 @@ public struct PaymentFormView: View {
 
     private var cardNumberField: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Card Number")
+            Text("payment_form.card_number.label".localized)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 12) {
-                TextField("1234 5678 9012 3456", text: $viewModel.cardNumber)
+                TextField("payment_form.card_number.placeholder".localized, text: $viewModel.cardNumber)
                     .keyboardType(.numberPad)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -182,7 +182,7 @@ public struct PaymentFormView: View {
                 }
             }
 
-            Text("Enter a valid card number")
+            Text("payment_form.card_number.validation_hint".localized)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -198,11 +198,11 @@ public struct PaymentFormView: View {
 
     private var expiryDateField: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Expiry Date")
+            Text("payment_form.expiry_date.label".localized)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
 
-            TextField("MM/YY", text: $viewModel.expiryDate)
+            TextField("payment_form.expiry_date.placeholder".localized, text: $viewModel.expiryDate)
                 .keyboardType(.numberPad)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -222,7 +222,7 @@ public struct PaymentFormView: View {
                     viewModel.formatExpiryDate()
                 }
 
-            Text("MM/YY format")
+            Text("payment_form.expiry_date.validation_hint".localized)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -230,11 +230,11 @@ public struct PaymentFormView: View {
 
     private var cvvField: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("CVV")
+            Text("payment_form.cvv.label".localized)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
 
-            SecureField("***", text: $viewModel.cvv)
+            SecureField("payment_form.cvv.placeholder".localized, text: $viewModel.cvv)
                 .keyboardType(.numberPad)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -254,7 +254,7 @@ public struct PaymentFormView: View {
                     viewModel.formatCVV()
                 }
 
-            Text("3-4 digits")
+            Text("payment_form.cvv.validation_hint".localized)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -268,7 +268,7 @@ public struct PaymentFormView: View {
                         .progressViewStyle(CircularProgressViewStyle(tint: .white))
                 } else {
                     Image(systemName: "lock.fill")
-                    Text("Pay Securely")
+                    Text("payment_form.pay_button".localized)
                         .font(.headline.weight(.semibold))
                 }
             }

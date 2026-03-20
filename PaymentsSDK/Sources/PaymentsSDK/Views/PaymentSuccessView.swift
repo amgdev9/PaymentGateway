@@ -18,11 +18,11 @@ struct PaymentSuccessView: View {
                         .foregroundStyle(.green)
                 }
 
-                Text("Payment Successful")
+                Text("payment_success.title".localized)
                     .font(.title2.bold())
                     .foregroundStyle(.primary)
 
-                Text("Your payment has been processed successfully.")
+                Text("payment_success.message".localized)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -32,7 +32,7 @@ struct PaymentSuccessView: View {
             Spacer()
 
             Button(action: onDone) {
-                Text("Done")
+                Text("payment_success.done_button".localized)
                     .font(.headline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 18)
