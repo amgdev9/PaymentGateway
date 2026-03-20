@@ -179,7 +179,7 @@ final class PaymentFormViewModelTests: XCTestCase {
             await runInvalidFormTest(testCase)
         }
     }
-
+    
     private func runInvalidFormTest(_ testCase: InvalidFormCase) async {
         // Arrange
         let viewModel = scenario(.success)
@@ -195,6 +195,27 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isFormValid, "Form should be invalid for case: \(testCase.name)")
         XCTAssertNil(viewModel.browserUrl, "browserUrl should be nil for case: \(testCase.name)")
         XCTAssertFalse(viewModel.isProcessing, "isProcessing should be false for case: \(testCase.name)")
+    }
+
+    func testCardBrandDetection() async {
+        let testCases: [CardBrandTestCase] = [
+            CardBrandTestCase(name: "visa", cardNumber: "4242 4242 4242 4242", expectedBrand: .visa),
+            CardBrandTestCase(name: "mastercard", cardNumber: "5555 5555 5555 4444", expectedBrand: .mastercard),
+            CardBrandTestCase(name: "unknown", cardNumber: "1234 5678 9012 3456", expectedBrand: .unknown)
+        ]
+
+        for testCase in testCases {
+            await runCardBrandTest(testCase)
+        }
+    }
+
+    private func runCardBrandTest(_ testCase: CardBrandTestCase) async {
+        // Arrange
+        let viewModel = scenario(.success)
+        viewModel.cardNumber = testCase.cardNumber
+
+        // Assert
+        XCTAssertEqual(viewModel.cardBrand, testCase.expectedBrand, "Card brand should be \(testCase.expectedBrand) for case: \(testCase.name)")
     }
 
     private static func nextYearExpiryDate() -> String {
@@ -215,6 +236,12 @@ private struct InvalidFormCase {
     let cardNumber: String
     let expiryDate: String
     let cvv: String
+}
+
+private struct CardBrandTestCase {
+    let name: String
+    let cardNumber: String
+    let expectedBrand: CardBrand
 }
 
 private class MockURLProtocol: URLProtocol {
