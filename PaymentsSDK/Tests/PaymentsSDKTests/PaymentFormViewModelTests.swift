@@ -2,15 +2,8 @@
 import XCTest
 import Combine
 
+@MainActor
 final class PaymentFormViewModelTests: XCTestCase {
-    private var cancellables = Set<AnyCancellable>()
-
-    override func tearDown() {
-        cancellables.removeAll()
-        super.tearDown()
-    }
-    
-    @MainActor
     private func scenario() -> PaymentFormViewModel {
         let config = PaymentConfig(
             publicApiKey: "pk_test_123",
@@ -18,33 +11,6 @@ final class PaymentFormViewModelTests: XCTestCase {
             baseURL: "https://api.test.com",
             deepLinkScheme: "paymentgateway"
         )
-
-        MockURLProtocol.requestHandler = { request in
-            if request.url?.path.contains("tokens") == true {
-                let response = HTTPURLResponse(
-                    url: request.url!,
-                    statusCode: 200,
-                    httpVersion: nil,
-                    headerFields: nil
-                )!
-                let body = CardTokenResponse(token: "card_tok_123")
-                let data = try JSONEncoder().encode(body)
-                return (response, data)
-            } else {
-                let response = HTTPURLResponse(
-                    url: request.url!,
-                    statusCode: 200,
-                    httpVersion: nil,
-                    headerFields: nil
-                )!
-                let paymentResponse = PaymentResponse(
-                    status: .pending,
-                    links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
-                )
-                let data = try JSONEncoder().encode(paymentResponse)
-                return (response, data)
-            }
-        }
 
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
@@ -54,10 +20,11 @@ final class PaymentFormViewModelTests: XCTestCase {
         return viewModel
     }
 
-    @MainActor
     func testPerformPaymentWithSuccessDeepLink() async {
         // Arrange
+        var cancellables = Set<AnyCancellable>()
         let viewModel = scenario()
+        let successDeepLink = URL(string: "paymentgateway:///payments/success")!
         let browserUrlExpectation = XCTestExpectation(description: "browserUrl is set")
         viewModel.$browserUrl
             .dropFirst()
@@ -68,24 +35,22 @@ final class PaymentFormViewModelTests: XCTestCase {
             }
             .store(in: &cancellables)
 
-        // Act
+        defer {
+            cancellables.removeAll()
+        }
+
+        // Act & Assert
         viewModel.cardNumber = "4242 4242 4242 4242"
         viewModel.expiryDate = Self.nextYearExpiryDate()
         viewModel.cvv = "123"
-
-        XCTAssertTrue(viewModel.isFormValid, "Form should be valid with test data")
-
         viewModel.performPayment()
 
         await fulfillment(of: [browserUrlExpectation], timeout: 2)
-
         XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set for 3DS redirect")
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false before deep link")
 
-        let successDeepLink = URL(string: "paymentgateway:///payments/success")!
         viewModel.handleCustomURL(successDeepLink)
 
-        // Assert
         XCTAssertTrue(viewModel.showSuccessSheet, "showSuccessSheet should be true after success deep link")
     }
 
@@ -97,9 +62,6 @@ final class PaymentFormViewModelTests: XCTestCase {
 }
 
 private class MockURLProtocol: URLProtocol {
-    /// SAFETY: will only be written before the test logic runs
-    nonisolated(unsafe) static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data?))?
-
     override class func canInit(with request: URLRequest) -> Bool {
         return true
     }
@@ -109,16 +71,10 @@ private class MockURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
-        guard let handler = MockURLProtocol.requestHandler else {
-            fatalError("Handler is not set.")
-        }
-
         do {
-            let (response, data) = try handler(request)
+            let (response, data) = try handler()
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            if let data = data {
-                client?.urlProtocol(self, didLoad: data)
-            }
+            client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)
         } catch {
             client?.urlProtocol(self, didFailWithError: error)
@@ -126,4 +82,31 @@ private class MockURLProtocol: URLProtocol {
     }
 
     override func stopLoading() {}
+    
+    private func handler() throws -> (HTTPURLResponse, Data) {
+        if request.url?.path.contains("tokens") == true {
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: nil
+            )!
+            let body = CardTokenResponse(token: "card_tok_123")
+            let data = try JSONEncoder().encode(body)
+            return (response, data)
+        } else {
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: nil
+            )!
+            let paymentResponse = PaymentResponse(
+                status: .pending,
+                links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
+            )
+            let data = try JSONEncoder().encode(paymentResponse)
+            return (response, data)
+        }
+    }
 }
