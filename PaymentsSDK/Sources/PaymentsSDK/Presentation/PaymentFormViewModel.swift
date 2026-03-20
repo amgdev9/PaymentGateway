@@ -3,15 +3,9 @@ import SwiftUI
 
 @MainActor
 final class PaymentFormViewModel: ObservableObject {
-    #if USE_ERROR_TEST_DATA
-        @Published var cardNumber: String = "4243 7542 7170 0719"
-        @Published var expiryDate: String = "06/30"
-        @Published var cvv: String = "100"
-    #else
-        @Published var cardNumber: String = "4242 4242 4242 4242"
-        @Published var expiryDate: String = "06/30"
-        @Published var cvv: String = "100"
-    #endif
+    @Published var cardNumber: String = ""
+    @Published var expiryDate: String = ""
+    @Published var cvv: String = ""
     @Published var isProcessing: Bool = false
     @Published var showSuccessSheet: Bool = false
     @Published var showErrorAlert: Bool = false
@@ -36,14 +30,14 @@ final class PaymentFormViewModel: ObservableObject {
 
     init(
         config: PaymentConfig,
-        session _: URLSession
+        session: URLSession
     ) {
         self.config = config
         paymentClient = PaymentClient(
             baseURL: config.baseURL,
             publicApiKey: config.publicApiKey,
             secretApiKey: config.secretApiKey,
-            session: .init(configuration: .default)
+            session: session
         )
     }
 
@@ -54,7 +48,7 @@ final class PaymentFormViewModel: ObservableObject {
     private var selectedValidator: CardBrandValidator {
         cardBrandValidators.first { $0.matches(cardNumber: cleanedCardNumber) } ?? fallbackCardBrandValidator
     }
-
+    
     var cardBrand: CardBrand {
         selectedValidator.cardBrand
     }
@@ -123,6 +117,10 @@ final class PaymentFormViewModel: ObservableObject {
     }
 
     func performPayment() {
+        guard isFormValid else {
+            return
+        }
+
         isProcessing = true
         let expiryParts = expiryDate.split(separator: "/")
         let expiryMonth = Int(expiryParts[0]) ?? 1
