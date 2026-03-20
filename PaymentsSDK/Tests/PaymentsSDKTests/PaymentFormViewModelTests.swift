@@ -167,11 +167,54 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
     }
 
+    func testPerformPaymentNotCalledWhenFormInvalid() async {
+        let testCases: [InvalidFormCase] = [
+            InvalidFormCase(name: "emptyField", cardNumber: "", expiryDate: "", cvv: ""),
+            InvalidFormCase(name: "invalidCardNumber", cardNumber: "123", expiryDate: Self.nextYearExpiryDate(), cvv: "123"),
+            InvalidFormCase(name: "tooShortCVV", cardNumber: "4242 4242 4242 4242", expiryDate: Self.nextYearExpiryDate(), cvv: "12"),
+            InvalidFormCase(name: "expiredCard", cardNumber: "4242 4242 4242 4242", expiryDate: Self.lastYearExpiryDate(), cvv: "123")
+        ]
+
+        for testCase in testCases {
+            await runInvalidFormTest(testCase)
+        }
+    }
+
+    private func runInvalidFormTest(_ testCase: InvalidFormCase) async {
+        // Arrange
+        let viewModel = scenario(.success)
+
+        viewModel.cardNumber = testCase.cardNumber
+        viewModel.expiryDate = testCase.expiryDate
+        viewModel.cvv = testCase.cvv
+
+        // Act
+        viewModel.performPayment()
+
+        // Assert
+        XCTAssertFalse(viewModel.isFormValid, "Form should be invalid for case: \(testCase.name)")
+        XCTAssertNil(viewModel.browserUrl, "browserUrl should be nil for case: \(testCase.name)")
+        XCTAssertFalse(viewModel.isProcessing, "isProcessing should be false for case: \(testCase.name)")
+    }
+
     private static func nextYearExpiryDate() -> String {
         let calendar = Calendar.current
         let nextYear = calendar.component(.year, from: Date()) + 1
         return "12/\(String(nextYear).suffix(2))"
     }
+
+    private static func lastYearExpiryDate() -> String {
+        let calendar = Calendar.current
+        let lastYear = calendar.component(.year, from: Date()) - 1
+        return "12/\(String(lastYear).suffix(2))"
+    }
+}
+
+private struct InvalidFormCase {
+    let name: String
+    let cardNumber: String
+    let expiryDate: String
+    let cvv: String
 }
 
 private class MockURLProtocol: URLProtocol {
