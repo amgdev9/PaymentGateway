@@ -48,7 +48,7 @@ final class PaymentFormViewModel: ObservableObject {
     private var selectedValidator: CardBrandValidator {
         cardBrandValidators.first { $0.matches(cardNumber: cleanedCardNumber) } ?? fallbackCardBrandValidator
     }
-    
+
     var cardBrand: CardBrand {
         selectedValidator.cardBrand
     }

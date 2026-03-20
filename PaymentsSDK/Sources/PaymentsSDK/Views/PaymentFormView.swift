@@ -74,17 +74,17 @@ public struct PaymentFormView: View {
                 Spacer()
             }
             .padding(.horizontal, 24)
-            
+
             ScrollView {
                 headerSection
-                
+
                 VStack(spacing: 16) {
                     cardNumberField
                     expiryDateField
                     cvvField
                 }
                 .padding(.horizontal, 24)
-                
+
                 Spacer()
             }
             .onTapGesture {

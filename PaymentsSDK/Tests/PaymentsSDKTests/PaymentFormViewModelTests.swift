@@ -179,7 +179,7 @@ final class PaymentFormViewModelTests: XCTestCase {
             await runInvalidFormTest(testCase)
         }
     }
-    
+
     private func runInvalidFormTest(_ testCase: InvalidFormCase) async {
         // Arrange
         let viewModel = scenario(.success)
