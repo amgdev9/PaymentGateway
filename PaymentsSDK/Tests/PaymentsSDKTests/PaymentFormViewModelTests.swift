@@ -2,9 +2,15 @@
 import XCTest
 import Combine
 
+enum MockScenario: String {
+    case success
+    case tokenApiFailure
+    case paymentApiFailure
+}
+
 @MainActor
 final class PaymentFormViewModelTests: XCTestCase {
-    private func scenario() -> PaymentFormViewModel {
+    private func scenario(_ mockScenario: MockScenario) -> PaymentFormViewModel {
         let config = PaymentConfig(
             publicApiKey: "pk_test_123",
             secretApiKey: "sk_test_456",
@@ -14,6 +20,9 @@ final class PaymentFormViewModelTests: XCTestCase {
 
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
+        configuration.httpAdditionalHeaders = [
+            "X-Mock-Scenario": mockScenario.rawValue
+        ]
         let mockSession = URLSession(configuration: configuration)
 
         let viewModel = PaymentFormViewModel(config: config, session: mockSession)
@@ -23,8 +32,9 @@ final class PaymentFormViewModelTests: XCTestCase {
     func testPerformPaymentWithSuccessDeepLink() async {
         // Arrange
         var cancellables = Set<AnyCancellable>()
-        let viewModel = scenario()
+        let viewModel = scenario(.success)
         let successDeepLink = URL(string: "paymentgateway:///payments/success")!
+
         let browserUrlExpectation = XCTestExpectation(description: "browserUrl is set")
         viewModel.$browserUrl
             .dropFirst()
@@ -35,23 +45,89 @@ final class PaymentFormViewModelTests: XCTestCase {
             }
             .store(in: &cancellables)
 
-        defer {
-            cancellables.removeAll()
-        }
+        defer { cancellables.removeAll() }
 
         // Act & Assert
         viewModel.cardNumber = "4242 4242 4242 4242"
         viewModel.expiryDate = Self.nextYearExpiryDate()
         viewModel.cvv = "123"
+
+        XCTAssertTrue(viewModel.isFormValid, "Form should be valid with test data")
+
         viewModel.performPayment()
 
         await fulfillment(of: [browserUrlExpectation], timeout: 2)
+
         XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set for 3DS redirect")
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false before deep link")
 
         viewModel.handleCustomURL(successDeepLink)
 
         XCTAssertTrue(viewModel.showSuccessSheet, "showSuccessSheet should be true after success deep link")
+    }
+
+    func testPerformPaymentWithTokenApiFailure() async {
+        // Arrange
+        var cancellables = Set<AnyCancellable>()
+        let viewModel = scenario(.tokenApiFailure)
+
+        let errorAlertExpectation = XCTestExpectation(description: "errorAlert is shown")
+        viewModel.$showErrorAlert
+            .dropFirst()
+            .sink { showError in
+                if showError {
+                    errorAlertExpectation.fulfill()
+                }
+            }
+            .store(in: &cancellables)
+
+        defer { cancellables.removeAll() }
+
+        // Act
+        viewModel.cardNumber = "4242 4242 4242 4242"
+        viewModel.expiryDate = Self.nextYearExpiryDate()
+        viewModel.cvv = "123"
+
+        viewModel.performPayment()
+
+        // Assert
+        await fulfillment(of: [errorAlertExpectation], timeout: 2)
+
+        XCTAssertTrue(viewModel.showErrorAlert, "showErrorAlert should be true on token API failure")
+        XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
+        XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
+    }
+
+    func testPerformPaymentWithPaymentApiFailure() async {
+        // Arrange
+        var cancellables = Set<AnyCancellable>()
+        let viewModel = scenario(.paymentApiFailure)
+
+        let errorAlertExpectation = XCTestExpectation(description: "errorAlert is shown")
+        viewModel.$showErrorAlert
+            .dropFirst()
+            .sink { showError in
+                if showError {
+                    errorAlertExpectation.fulfill()
+                }
+            }
+            .store(in: &cancellables)
+
+        defer { cancellables.removeAll() }
+
+        // Act
+        viewModel.cardNumber = "4242 4242 4242 4242"
+        viewModel.expiryDate = Self.nextYearExpiryDate()
+        viewModel.cvv = "123"
+
+        viewModel.performPayment()
+
+        // Assert
+        await fulfillment(of: [errorAlertExpectation], timeout: 2)
+
+        XCTAssertTrue(viewModel.showErrorAlert, "showErrorAlert should be true on payment API failure")
+        XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
+        XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
     }
 
     private static func nextYearExpiryDate() -> String {
@@ -71,10 +147,38 @@ private class MockURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
+        let scenarioString = request.value(forHTTPHeaderField: "X-Mock-Scenario") ?? MockScenario.success.rawValue
+        let scenario = MockScenario(rawValue: scenarioString) ?? .success
+
         do {
-            let (response, data) = try handler()
+            let statusCode: Int
+            var data: Data?
+
+            if request.url?.path.contains("tokens") == true {
+                statusCode = scenario == .tokenApiFailure ? 500 : 200
+                if statusCode == 200 {
+                    data = try JSONEncoder().encode(CardTokenResponse(token: "card_tok_123"))
+                }
+            } else {
+                statusCode = scenario == .paymentApiFailure ? 500 : 200
+                if statusCode == 200 {
+                    data = try JSONEncoder().encode(PaymentResponse(
+                        status: .pending,
+                        links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
+                    ))
+                }
+            }
+
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: statusCode,
+                httpVersion: nil,
+                headerFields: nil
+            )!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
+            if let data {
+                client?.urlProtocol(self, didLoad: data)
+            }
             client?.urlProtocolDidFinishLoading(self)
         } catch {
             client?.urlProtocol(self, didFailWithError: error)
@@ -82,31 +186,4 @@ private class MockURLProtocol: URLProtocol {
     }
 
     override func stopLoading() {}
-    
-    private func handler() throws -> (HTTPURLResponse, Data) {
-        if request.url?.path.contains("tokens") == true {
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: nil
-            )!
-            let body = CardTokenResponse(token: "card_tok_123")
-            let data = try JSONEncoder().encode(body)
-            return (response, data)
-        } else {
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: nil
-            )!
-            let paymentResponse = PaymentResponse(
-                status: .pending,
-                links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
-            )
-            let data = try JSONEncoder().encode(paymentResponse)
-            return (response, data)
-        }
-    }
 }
