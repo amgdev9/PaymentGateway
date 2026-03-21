@@ -30,15 +30,10 @@ final class PaymentFormViewModel: ObservableObject {
 
     init(
         config: PaymentConfig,
-        session: URLSession
+        paymentClient: PaymentClient
     ) {
         self.config = config
-        paymentClient = PaymentClient(
-            baseURL: config.baseURL,
-            publicApiKey: config.publicApiKey,
-            secretApiKey: config.secretApiKey,
-            session: session
-        )
+        self.paymentClient = paymentClient
     }
 
     private var cleanedCardNumber: String {

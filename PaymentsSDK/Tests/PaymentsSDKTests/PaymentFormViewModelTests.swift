@@ -25,7 +25,15 @@ final class PaymentFormViewModelTests: XCTestCase {
         ]
         let mockSession = URLSession(configuration: configuration)
 
-        let viewModel = PaymentFormViewModel(config: config, session: mockSession)
+        let viewModel = PaymentFormViewModel(
+            config: config,
+            paymentClient: .init(
+                baseURL: config.baseURL,
+                publicApiKey: config.publicApiKey,
+                secretApiKey: config.secretApiKey,
+                session: mockSession
+            )
+        )
         return viewModel
     }
 
@@ -44,8 +52,6 @@ final class PaymentFormViewModelTests: XCTestCase {
                 }
             }
             .store(in: &cancellables)
-
-        defer { cancellables.removeAll() }
 
         // Act & Assert
         viewModel.cardNumber = "4242 4242 4242 4242"
@@ -82,8 +88,6 @@ final class PaymentFormViewModelTests: XCTestCase {
             }
             .store(in: &cancellables)
 
-        defer { cancellables.removeAll() }
-
         viewModel.cardNumber = "4242 4242 4242 4242"
         viewModel.expiryDate = Self.nextYearExpiryDate()
         viewModel.cvv = "123"
@@ -118,8 +122,6 @@ final class PaymentFormViewModelTests: XCTestCase {
             }
             .store(in: &cancellables)
 
-        defer { cancellables.removeAll() }
-
         // Act
         viewModel.cardNumber = "4242 4242 4242 4242"
         viewModel.expiryDate = Self.nextYearExpiryDate()
@@ -149,8 +151,6 @@ final class PaymentFormViewModelTests: XCTestCase {
                 }
             }
             .store(in: &cancellables)
-
-        defer { cancellables.removeAll() }
 
         // Act
         viewModel.cardNumber = "4242 4242 4242 4242"

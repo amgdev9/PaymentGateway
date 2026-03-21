@@ -51,9 +51,17 @@ public struct PaymentFormView: View {
     ) {
         self.config = config
         self.onPaymentComplete = onPaymentComplete
+
+        // A proper DI graph should be created for scalability
+        // For now we do the object plumbing here
         _viewModel = StateObject(wrappedValue: PaymentFormViewModel(
             config: config,
-            session: .init(configuration: .default)
+            paymentClient: .init(
+                baseURL: config.baseURL,
+                publicApiKey: config.publicApiKey,
+                secretApiKey: config.secretApiKey,
+                session: .init(configuration: .default)
+            )
         ))
     }
 
@@ -133,8 +141,10 @@ public struct PaymentFormView: View {
         }
         .onOpenURL(perform: viewModel.handleCustomURL)
     }
+}
 
-    private var headerSection: some View {
+private extension PaymentFormView {
+    var headerSection: some View {
         VStack(spacing: 8) {
             Image(systemName: "creditcard.fill")
                 .font(.system(size: 48))
@@ -156,7 +166,7 @@ public struct PaymentFormView: View {
         .padding(.bottom, 24)
     }
 
-    private var cardNumberField: some View {
+    var cardNumberField: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("payment_form.card_number.label".localized)
                 .font(.subheadline.weight(.medium))
@@ -198,7 +208,7 @@ public struct PaymentFormView: View {
         }
     }
 
-    private var cardBrandImageName: String? {
+    var cardBrandImageName: String? {
         switch viewModel.cardBrand {
         case .visa: return "visa"
         case .mastercard: return "mastercard"
@@ -206,7 +216,7 @@ public struct PaymentFormView: View {
         }
     }
 
-    private var cardBrandAccessibilityLabel: String {
+    var cardBrandAccessibilityLabel: String {
         switch viewModel.cardBrand {
         case .visa: return "payment_form.card_number.brand.visa".localized
         case .mastercard: return "payment_form.card_number.brand.mastercard".localized
@@ -214,7 +224,7 @@ public struct PaymentFormView: View {
         }
     }
 
-    private var expiryDateField: some View {
+    var expiryDateField: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("payment_form.expiry_date.label".localized)
                 .font(.subheadline.weight(.medium))
@@ -246,7 +256,7 @@ public struct PaymentFormView: View {
         }
     }
 
-    private var cvvField: some View {
+    var cvvField: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("payment_form.cvv.label".localized)
                 .font(.subheadline.weight(.medium))
@@ -278,7 +288,7 @@ public struct PaymentFormView: View {
         }
     }
 
-    private var payButton: some View {
+    var payButton: some View {
         Button(action: viewModel.performPayment) {
             HStack(spacing: 8) {
                 if viewModel.isProcessing {
