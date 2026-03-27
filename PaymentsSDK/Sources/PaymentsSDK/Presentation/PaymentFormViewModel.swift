@@ -6,7 +6,6 @@ final class PaymentFormViewModel: ObservableObject {
     @Published var cardNumber: String = ""
     @Published var expiryDate: String = ""
     @Published var cvv: String = ""
-    @Published var isProcessing: Bool = false
     @Published var showSuccessSheet: Bool = false
     @Published var showErrorAlert: Bool = false
     @Published var showErrorSheet: Bool = false
@@ -111,57 +110,50 @@ final class PaymentFormViewModel: ObservableObject {
         cvv = String(filtered.prefix(4))
     }
 
-    func performPayment() {
+    func performPayment() async {
         guard isFormValid else {
             return
         }
 
-        isProcessing = true
         let expiryParts = expiryDate.split(separator: "/")
         let expiryMonth = Int(expiryParts[0]) ?? 1
         let expiryYear = 2000 + (Int(expiryParts[1]) ?? 25)
         let cvvValue = cvv
-        let client = paymentClient
 
-        Task { @MainActor in
-            defer {
-                isProcessing = false
+        do {
+            let tokenRequest = CardTokenRequest(
+                type: "card",
+                number: cleanedCardNumber,
+                expiryMonth: expiryMonth,
+                expiryYear: expiryYear,
+                cvv: cvvValue
+            )
+
+            let tokenResponse = try await paymentClient.createCardToken(request: tokenRequest)
+
+            let paymentResponse = try await paymentClient.createPayment(
+                token: tokenResponse.token,
+                successURL: successURL,
+                failureURL: failureURL,
+                price: 60,
+                currency: "GBP"
+            )
+
+            if paymentResponse.status == .authorized {
+                showSuccessSheet = true
+                return
             }
-            do {
-                let tokenRequest = CardTokenRequest(
-                    type: "card",
-                    number: cleanedCardNumber,
-                    expiryMonth: expiryMonth,
-                    expiryYear: expiryYear,
-                    cvv: cvvValue
-                )
 
-                let tokenResponse = try await client.createCardToken(request: tokenRequest)
-
-                let paymentResponse = try await client.createPayment(
-                    token: tokenResponse.token,
-                    successURL: successURL,
-                    failureURL: failureURL,
-                    price: 60,
-                    currency: "GBP"
-                )
-
-                if paymentResponse.status == .authorized {
-                    showSuccessSheet = true
-                    return
-                }
-
-                let isPending = paymentResponse.status == .pending
-                let hasRedirect = paymentResponse.links?.redirect?.href
-                guard isPending, let redirectURL = hasRedirect, let url = URL(string: redirectURL) else {
-                    showErrorAlert = true
-                    return
-                }
-
-                browserUrl = url
-            } catch {
+            let isPending = paymentResponse.status == .pending
+            let hasRedirect = paymentResponse.links?.redirect?.href
+            guard isPending, let redirectURL = hasRedirect, let url = URL(string: redirectURL) else {
                 showErrorAlert = true
+                return
             }
+
+            browserUrl = url
+        } catch {
+            showErrorAlert = true
         }
     }
 

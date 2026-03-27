@@ -20,16 +20,9 @@ enum PaymentClientError: Error {
     }
 }
 
-final class PaymentClient {
+struct PaymentClient {
     let baseURL: String
     let publicApiKey: String
     let secretApiKey: String
     let session: URLSession
-
-    init(baseURL: String, publicApiKey: String, secretApiKey: String, session: URLSession) {
-        self.baseURL = baseURL
-        self.publicApiKey = publicApiKey
-        self.secretApiKey = secretApiKey
-        self.session = session
-    }
 }

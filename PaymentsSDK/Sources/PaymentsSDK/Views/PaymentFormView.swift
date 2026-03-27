@@ -61,7 +61,12 @@ public struct PaymentFormView: View {
                 )
             }
 
-            payButton
+            PayButton(
+                isEnabled: viewModel.isFormValid,
+                onPress: viewModel.performPayment
+            )
+            .padding(.horizontal, 24)
+            .padding(.bottom, 32)
         }
         .padding(.top, 40)
         .background(Color(red: 0.98, green: 0.98, blue: 0.99))
@@ -248,39 +253,6 @@ private extension PaymentFormView {
         }
     }
 
-    var payButton: some View {
-        Button(action: viewModel.performPayment) {
-            HStack(spacing: 8) {
-                if viewModel.isProcessing {
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                } else {
-                    Image(systemName: "lock.fill")
-                    Text("payment_form.pay_button".localized)
-                        .font(.headline.weight(.semibold))
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 18)
-            .background(
-                viewModel.isFormValid ?
-                    Color(red: 0.13, green: 0.44, blue: 0.87) :
-                    Color.gray.opacity(0.3)
-            )
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .shadow(
-                color: viewModel.isFormValid ?
-                    Color(red: 0.13, green: 0.44, blue: 0.87).opacity(0.3) :
-                    .clear,
-                radius: 8,
-                y: 4
-            )
-        }
-        .disabled(!viewModel.isFormValid || viewModel.isProcessing)
-        .padding(.horizontal, 24)
-        .padding(.bottom, 32)
-    }
 }
 
 #Preview {
