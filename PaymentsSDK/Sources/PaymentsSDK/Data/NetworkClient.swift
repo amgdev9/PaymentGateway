@@ -1,6 +1,6 @@
 import Foundation
 
-typealias RequestInterceptor = @Sendable (inout URLRequest) async throws -> URLResponse?
+typealias RequestInterceptor = @Sendable (inout URLRequest) async throws -> (Data, URLResponse)?
 
 final class NetworkClient: @unchecked Sendable {
     private let session: URLSession
@@ -18,8 +18,7 @@ final class NetworkClient: @unchecked Sendable {
         var modifiedRequest = request
 
         for interceptor in interceptors {
-            if let response = try await interceptor(&modifiedRequest) {
-                let data = Data()
+            if let (data, response) = try await interceptor(&modifiedRequest) {
                 return (data, response)
             }
         }

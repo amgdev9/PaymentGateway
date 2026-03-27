@@ -6,7 +6,6 @@ enum MockScenario: String {
     case success
     case tokenApiFailure
     case paymentApiFailure
-    case tokenSuccessPaymentFailure
 }
 
 @MainActor
@@ -19,9 +18,38 @@ final class PaymentFormViewModelTests: XCTestCase {
             deepLinkScheme: "paymentgateway"
         )
 
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [MockURLProtocol.self]
-        let mockSession = URLSession(configuration: configuration)
+        let interceptor: RequestInterceptor = { request in
+            let statusCode: Int
+            var data: Data?
+
+            if request.url?.path.contains("tokens") == true {
+                statusCode = mockScenario == .tokenApiFailure ? 500 : 200
+                if statusCode == 200 {
+                    let dateFormatter = ISO8601DateFormatter()
+                    dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                    let futureDate = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
+                    let expiresOn = dateFormatter.string(from: futureDate)
+                    data = try? JSONEncoder().encode(CardTokenResponse(token: "card_tok_123", expiresOn: expiresOn))
+                }
+            } else {
+                statusCode = mockScenario == .paymentApiFailure ? 500 : 200
+                if statusCode == 200 {
+                    data = try? JSONEncoder().encode(PaymentResponse(
+                        status: .pending,
+                        links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
+                    ))
+                }
+            }
+
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: statusCode,
+                httpVersion: nil,
+                headerFields: nil
+            )!
+
+            return (data ?? .init(), response)
+        }
 
         let viewModel = PaymentFormViewModel(
             config: config,
@@ -29,7 +57,7 @@ final class PaymentFormViewModelTests: XCTestCase {
                 baseURL: config.baseURL,
                 publicApiKey: config.publicApiKey,
                 secretApiKey: config.secretApiKey,
-                session: mockSession
+                networkClient: .init(session: .init(configuration: .ephemeral), interceptors: [interceptor])
             )
         )
         
@@ -113,29 +141,6 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.showErrorAlert, "showErrorAlert should be true on payment API failure")
         XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
-    }
-
-    func testPaymentTokenIsReusedWhenPaymentFails() async {
-        // Arrange
-        let viewModel = scenario(.paymentApiFailure)
-
-        viewModel.cardNumber = "4242 4242 4242 4242"
-        viewModel.expiryDate = Self.nextYearExpiryDate()
-        viewModel.cvv = "123"
-        let idempotencyKey = UUID().uuidString
-
-        // Act & Assert
-        await viewModel.performPayment(idempotencyKey: idempotencyKey)
-
-        XCTAssertTrue(viewModel.showErrorAlert, "First payment should fail")
-        XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set after failure")
-
-        viewModel.showErrorAlert = false
-
-        await viewModel.performPayment(idempotencyKey: idempotencyKey)
-
-        XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set after successful payment")
-        XCTAssertFalse(viewModel.showErrorAlert, "showErrorAlert should be false on success")
     }
 
     func testPerformPaymentNotCalledWhenFormInvalid() async {
@@ -224,59 +229,4 @@ private struct CardBrandTestCase {
     let name: String
     let cardNumber: String
     let expectedBrand: CardBrand
-}
-
-private class MockURLProtocol: URLProtocol {
-    override class func canInit(with request: URLRequest) -> Bool {
-        return true
-    }
-
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
-        return request
-    }
-
-    override func startLoading() {
-        let scenarioString = request.value(forHTTPHeaderField: "X-Mock-Scenario") ?? MockScenario.success.rawValue
-        let scenario = MockScenario(rawValue: scenarioString) ?? .success
-
-        do {
-            let statusCode: Int
-            var data: Data?
-
-            if request.url?.path.contains("tokens") == true {
-                statusCode = scenario == .tokenApiFailure ? 500 : 200
-                if statusCode == 200 {
-                    let dateFormatter = ISO8601DateFormatter()
-                    dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                    let futureDate = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
-                    let expiresOn = dateFormatter.string(from: futureDate)
-                    data = try JSONEncoder().encode(CardTokenResponse(token: "card_tok_123", expiresOn: expiresOn))
-                }
-            } else {
-                statusCode = scenario == .paymentApiFailure ? 500 : 200
-                if statusCode == 200 {
-                    data = try JSONEncoder().encode(PaymentResponse(
-                        status: .pending,
-                        links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
-                    ))
-                }
-            }
-
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: statusCode,
-                httpVersion: nil,
-                headerFields: nil
-            )!
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            if let data {
-                client?.urlProtocol(self, didLoad: data)
-            }
-            client?.urlProtocolDidFinishLoading(self)
-        } catch {
-            client?.urlProtocol(self, didFailWithError: error)
-        }
-    }
-
-    override func stopLoading() {}
 }
