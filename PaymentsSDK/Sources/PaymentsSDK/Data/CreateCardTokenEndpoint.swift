@@ -18,10 +18,16 @@ struct CardTokenRequest: Codable {
 
 struct CardTokenResponse: Codable {
     let token: String
+    let expiresOn: Date
+
+    enum CodingKeys: String, CodingKey {
+        case token
+        case expiresOn = "expires_on"
+    }
 }
 
 extension PaymentClient {
-    func createCardToken(request: CardTokenRequest) async throws -> CardTokenResponse {
+    func createCardToken(request: CardTokenRequest) async throws -> PaymentToken {
         guard let url = URL(string: "\(baseURL)/tokens") else {
             throw PaymentClientError.invalidURL
         }
@@ -41,7 +47,12 @@ extension PaymentClient {
                 throw PaymentClientError.invalidResponse(statusCode: statusCode)
             }
 
-            return try JSONDecoder().decode(CardTokenResponse.self, from: data)
+            let cardTokenResponse = try JSONDecoder().decode(CardTokenResponse.self, from: data)
+            
+            return PaymentToken(
+                token: cardTokenResponse.token,
+                expiresOn: cardTokenResponse.expiresOn
+            )
         } catch let error as PaymentClientError {
             throw error
         } catch let error as DecodingError {
