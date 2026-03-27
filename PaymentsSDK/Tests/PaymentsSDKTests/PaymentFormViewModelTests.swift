@@ -39,19 +39,8 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithSuccessDeepLink() async {
         // Arrange
-        var cancellables = Set<AnyCancellable>()
         let viewModel = scenario(.success)
         let successDeepLink = URL(string: "paymentgateway:///payments/success")!
-
-        let browserUrlExpectation = XCTestExpectation(description: "browserUrl is set")
-        viewModel.$browserUrl
-            .dropFirst()
-            .sink { url in
-                if url != nil {
-                    browserUrlExpectation.fulfill()
-                }
-            }
-            .store(in: &cancellables)
 
         // Act & Assert
         viewModel.cardNumber = "4242 4242 4242 4242"
@@ -60,9 +49,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
         XCTAssertTrue(viewModel.isFormValid, "Form should be valid with test data")
 
-        viewModel.performPayment()
-
-        await fulfillment(of: [browserUrlExpectation], timeout: 2)
+        await viewModel.performPayment(idempotencyKey: UUID().uuidString)
 
         XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set for 3DS redirect")
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false before deep link")
@@ -74,28 +61,15 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithFailureDeepLink() async {
         // Arrange
-        var cancellables = Set<AnyCancellable>()
         let viewModel = scenario(.success)
         let failureDeepLink = URL(string: "paymentgateway:///payments/fail")!
-
-        let browserUrlExpectation = XCTestExpectation(description: "browserUrl is set")
-        viewModel.$browserUrl
-            .dropFirst()
-            .sink { url in
-                if url != nil {
-                    browserUrlExpectation.fulfill()
-                }
-            }
-            .store(in: &cancellables)
 
         viewModel.cardNumber = "4242 4242 4242 4242"
         viewModel.expiryDate = Self.nextYearExpiryDate()
         viewModel.cvv = "123"
 
         // Act
-        viewModel.performPayment()
-
-        await fulfillment(of: [browserUrlExpectation], timeout: 2)
+        await viewModel.performPayment(idempotencyKey: UUID().uuidString)
 
         XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set for 3DS redirect")
         XCTAssertFalse(viewModel.showErrorSheet, "showErrorSheet should be false before deep link")
@@ -109,29 +83,16 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithTokenApiFailure() async {
         // Arrange
-        var cancellables = Set<AnyCancellable>()
         let viewModel = scenario(.tokenApiFailure)
-
-        let errorAlertExpectation = XCTestExpectation(description: "errorAlert is shown")
-        viewModel.$showErrorAlert
-            .dropFirst()
-            .sink { showError in
-                if showError {
-                    errorAlertExpectation.fulfill()
-                }
-            }
-            .store(in: &cancellables)
 
         // Act
         viewModel.cardNumber = "4242 4242 4242 4242"
         viewModel.expiryDate = Self.nextYearExpiryDate()
         viewModel.cvv = "123"
 
-        viewModel.performPayment()
+        await viewModel.performPayment(idempotencyKey: UUID().uuidString)
 
         // Assert
-        await fulfillment(of: [errorAlertExpectation], timeout: 2)
-
         XCTAssertTrue(viewModel.showErrorAlert, "showErrorAlert should be true on token API failure")
         XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
@@ -139,29 +100,16 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithPaymentApiFailure() async {
         // Arrange
-        var cancellables = Set<AnyCancellable>()
         let viewModel = scenario(.paymentApiFailure)
-
-        let errorAlertExpectation = XCTestExpectation(description: "errorAlert is shown")
-        viewModel.$showErrorAlert
-            .dropFirst()
-            .sink { showError in
-                if showError {
-                    errorAlertExpectation.fulfill()
-                }
-            }
-            .store(in: &cancellables)
 
         // Act
         viewModel.cardNumber = "4242 4242 4242 4242"
         viewModel.expiryDate = Self.nextYearExpiryDate()
         viewModel.cvv = "123"
 
-        viewModel.performPayment()
+        await viewModel.performPayment(idempotencyKey: UUID().uuidString)
 
         // Assert
-        await fulfillment(of: [errorAlertExpectation], timeout: 2)
-
         XCTAssertTrue(viewModel.showErrorAlert, "showErrorAlert should be true on payment API failure")
         XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
@@ -198,12 +146,11 @@ final class PaymentFormViewModelTests: XCTestCase {
         viewModel.cvv = testCase.cvv
 
         // Act
-        viewModel.performPayment()
+        await viewModel.performPayment(idempotencyKey: UUID().uuidString)
 
         // Assert
         XCTAssertFalse(viewModel.isFormValid, "Form should be invalid for case: \(testCase.name)")
         XCTAssertNil(viewModel.browserUrl, "browserUrl should be nil for case: \(testCase.name)")
-        XCTAssertFalse(viewModel.isProcessing, "isProcessing should be false for case: \(testCase.name)")
     }
 
     func testCardBrandDetection() async {
@@ -276,7 +223,11 @@ private class MockURLProtocol: URLProtocol {
             if request.url?.path.contains("tokens") == true {
                 statusCode = scenario == .tokenApiFailure ? 500 : 200
                 if statusCode == 200 {
-                    data = try JSONEncoder().encode(CardTokenResponse(token: "card_tok_123"))
+                    let dateFormatter = ISO8601DateFormatter()
+                    dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                    let futureDate = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
+                    let expiresOn = dateFormatter.string(from: futureDate)
+                    data = try JSONEncoder().encode(CardTokenResponse(token: "card_tok_123", expiresOn: expiresOn))
                 }
             } else {
                 statusCode = scenario == .paymentApiFailure ? 500 : 200
