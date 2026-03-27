@@ -16,8 +16,8 @@ let package = Package(
         .target(
             name: "PaymentsSDK",
             resources: [
-                .process("Resources"),
-                .process("Localization")
+                .process("Views/Resources"),
+                .process("Views/Localization")
             ]
         ),
         .testTarget(

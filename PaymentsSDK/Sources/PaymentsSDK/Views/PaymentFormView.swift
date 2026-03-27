@@ -1,31 +1,5 @@
 import SwiftUI
 
-/// Configuration parameters for the payment form.
-/// - Parameter publicApiKey: The public API key for client-side operations.
-/// - Parameter secretApiKey: The secret API key for server-side operations.
-///   In production, this should be managed by a server, not the SDK.
-/// - Parameter baseURL: The base URL for the payment API.
-/// - Parameter deepLinkScheme: The URL scheme for deep linking after payment
-///   completion. Must be configured in Xcode - supports custom schemes and universal links.
-public struct PaymentConfig {
-    public let publicApiKey: String
-    public let secretApiKey: String
-    public let baseURL: String
-    public let deepLinkScheme: String
-
-    public init(
-        publicApiKey: String,
-        secretApiKey: String,
-        baseURL: String,
-        deepLinkScheme: String
-    ) {
-        self.publicApiKey = publicApiKey
-        self.secretApiKey = secretApiKey
-        self.baseURL = baseURL
-        self.deepLinkScheme = deepLinkScheme
-    }
-}
-
 /// Represents the outcome of a payment operation.
 /// - `success`: The payment was completed successfully.
 /// - `failure`: The payment failed due to an error.
@@ -36,33 +10,18 @@ public enum PaymentResult {
     case cancelled
 }
 
-/// A SwiftUI view that presents a payment form for collecting card details.
-/// - Parameter config: The payment configuration containing API keys and URLs.
-/// - Parameter onPaymentComplete: Callback invoked when the payment flow completes with the result.
 public struct PaymentFormView: View {
     @StateObject private var viewModel: PaymentFormViewModel
 
-    private let config: PaymentConfig
     private let onPaymentComplete: (PaymentResult) -> Void
 
-    public init(
-        config: PaymentConfig,
+    init(
+        viewModel: PaymentFormViewModel,
         onPaymentComplete: @escaping (PaymentResult) -> Void
     ) {
-        self.config = config
         self.onPaymentComplete = onPaymentComplete
 
-        // A proper DI graph should be created for scalability
-        // For now we do the object plumbing here
-        _viewModel = StateObject(wrappedValue: PaymentFormViewModel(
-            config: config,
-            paymentClient: .init(
-                baseURL: config.baseURL,
-                publicApiKey: config.publicApiKey,
-                secretApiKey: config.secretApiKey,
-                session: .init(configuration: .default)
-            )
-        ))
+        _viewModel = StateObject(wrappedValue: viewModel)
     }
 
     public var body: some View {
@@ -135,6 +94,7 @@ public struct PaymentFormView: View {
             if let url = viewModel.browserUrl {
                 SafariView(url: url) {
                     viewModel.browserUrl = nil
+                    onPaymentComplete(.cancelled)
                 }
                 .ignoresSafeArea()
             }
@@ -324,10 +284,14 @@ private extension PaymentFormView {
 }
 
 #Preview {
-    PaymentFormView(config: PaymentConfig(
-        publicApiKey: "pk_sbox_gnrjo6pl5azfmgdnrfrbbejo7ev",
-        secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4",
-        baseURL: "https://khiiqvnx.api.sandbox.checkout.com",
-        deepLinkScheme: "paymentgateway"
-    ), onPaymentComplete: { _ in })
+    PaymentFormView(
+        viewModel: PaymentsSDK.formViewModel(
+            config: .init(
+                publicApiKey: "pk_sbox_test",
+                secretApiKey: "sk_sbox_test",
+                baseURL: "https://test.api.sandbox.checkout.com",
+                deepLinkScheme: "paymentgateway")
+        ),
+        onPaymentComplete: { _ in }
+    )
 }
