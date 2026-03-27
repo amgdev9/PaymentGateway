@@ -2,15 +2,9 @@
 import XCTest
 import Combine
 
-enum MockScenario: String {
-    case success
-    case tokenApiFailure
-    case paymentApiFailure
-}
-
 @MainActor
 final class PaymentFormViewModelTests: XCTestCase {
-    private func scenario(_ mockScenario: MockScenario) -> PaymentFormViewModel {
+    private func scenario(_ mockScenario: MockScenario) -> (PaymentFormViewModel, ScenarioController) {
         let config = PaymentConfig(
             publicApiKey: "pk_test_123",
             secretApiKey: "sk_test_456",
@@ -18,37 +12,11 @@ final class PaymentFormViewModelTests: XCTestCase {
             deepLinkScheme: "paymentgateway"
         )
 
+        let scenarioController = ScenarioController(scenario: mockScenario)
+
         let interceptor: RequestInterceptor = { request in
-            let statusCode: Int
-            var data: Data?
-
-            if request.url?.path.contains("tokens") == true {
-                statusCode = mockScenario == .tokenApiFailure ? 500 : 200
-                if statusCode == 200 {
-                    let dateFormatter = ISO8601DateFormatter()
-                    dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                    let futureDate = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
-                    let expiresOn = dateFormatter.string(from: futureDate)
-                    data = try? JSONEncoder().encode(CardTokenResponse(token: "card_tok_123", expiresOn: expiresOn))
-                }
-            } else {
-                statusCode = mockScenario == .paymentApiFailure ? 500 : 200
-                if statusCode == 200 {
-                    data = try? JSONEncoder().encode(PaymentResponse(
-                        status: .pending,
-                        links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
-                    ))
-                }
-            }
-
-            let response = HTTPURLResponse(
-                url: request.url!,
-                statusCode: statusCode,
-                httpVersion: nil,
-                headerFields: nil
-            )!
-
-            return (data ?? .init(), response)
+            let (data, response) = await scenarioController.response(for: request)
+            return (data, response)
         }
 
         let viewModel = PaymentFormViewModel(
@@ -60,19 +28,18 @@ final class PaymentFormViewModelTests: XCTestCase {
                 networkClient: .init(session: .init(configuration: .ephemeral), interceptors: [interceptor])
             )
         )
-        
-        return viewModel
+
+        return (viewModel, scenarioController)
     }
 
     func testPerformPaymentWithSuccessDeepLink() async {
         // Arrange
-        let viewModel = scenario(.success)
-        
+        let (viewModel, _) = scenario(.success)
         let successDeepLink = URL(string: "paymentgateway:///payments/success")!
 
         // Act & Assert
         viewModel.cardNumber = "4242 4242 4242 4242"
-        viewModel.expiryDate = Self.nextYearExpiryDate()
+        viewModel.expiryDate = nextYearExpiryDate()
         viewModel.cvv = "123"
 
         XCTAssertTrue(viewModel.isFormValid, "Form should be valid with test data")
@@ -89,11 +56,11 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithFailureDeepLink() async {
         // Arrange
-        let viewModel = scenario(.success)
+        let (viewModel, _) = scenario(.success)
         let failureDeepLink = URL(string: "paymentgateway:///payments/fail")!
 
         viewModel.cardNumber = "4242 4242 4242 4242"
-        viewModel.expiryDate = Self.nextYearExpiryDate()
+        viewModel.expiryDate = nextYearExpiryDate()
         viewModel.cvv = "123"
 
         // Act
@@ -111,11 +78,11 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithTokenApiFailure() async {
         // Arrange
-        let viewModel = scenario(.tokenApiFailure)
+        let (viewModel, _) = scenario(.tokenApiFailure)
 
         // Act
         viewModel.cardNumber = "4242 4242 4242 4242"
-        viewModel.expiryDate = Self.nextYearExpiryDate()
+        viewModel.expiryDate = nextYearExpiryDate()
         viewModel.cvv = "123"
 
         await viewModel.performPayment(idempotencyKey: UUID().uuidString)
@@ -128,11 +95,11 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithPaymentApiFailure() async {
         // Arrange
-        let viewModel = scenario(.paymentApiFailure)
+        let (viewModel, _) = scenario(.paymentApiFailure)
 
         // Act
         viewModel.cardNumber = "4242 4242 4242 4242"
-        viewModel.expiryDate = Self.nextYearExpiryDate()
+        viewModel.expiryDate = nextYearExpiryDate()
         viewModel.cvv = "123"
 
         await viewModel.performPayment(idempotencyKey: UUID().uuidString)
@@ -143,20 +110,27 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
     }
 
+    private struct InvalidFormCase {
+        let name: String
+        let cardNumber: String
+        let expiryDate: String
+        let cvv: String
+    }
+
     func testPerformPaymentNotCalledWhenFormInvalid() async {
         let testCases: [InvalidFormCase] = [
             InvalidFormCase(name: "emptyField", cardNumber: "", expiryDate: "", cvv: ""),
             InvalidFormCase(
                 name: "invalidCardNumber", cardNumber: "123",
-                expiryDate: Self.nextYearExpiryDate(), cvv: "123"
+                expiryDate: nextYearExpiryDate(), cvv: "123"
             ),
             InvalidFormCase(
                 name: "tooShortCVV", cardNumber: "4242 4242 4242 4242",
-                expiryDate: Self.nextYearExpiryDate(), cvv: "12"
+                expiryDate: nextYearExpiryDate(), cvv: "12"
             ),
             InvalidFormCase(
                 name: "expiredCard", cardNumber: "4242 4242 4242 4242",
-                expiryDate: Self.lastYearExpiryDate(), cvv: "123"
+                expiryDate: lastYearExpiryDate(), cvv: "123"
             )
         ]
 
@@ -167,7 +141,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     private func runInvalidFormTest(_ testCase: InvalidFormCase) async {
         // Arrange
-        let viewModel = scenario(.success)
+        let (viewModel, _) = scenario(.success)
 
         viewModel.cardNumber = testCase.cardNumber
         viewModel.expiryDate = testCase.expiryDate
@@ -179,6 +153,12 @@ final class PaymentFormViewModelTests: XCTestCase {
         // Assert
         XCTAssertFalse(viewModel.isFormValid, "Form should be invalid for case: \(testCase.name)")
         XCTAssertNil(viewModel.browserUrl, "browserUrl should be nil for case: \(testCase.name)")
+    }
+
+    private struct CardBrandTestCase {
+        let name: String
+        let cardNumber: String
+        let expectedBrand: CardBrand
     }
 
     func testCardBrandDetection() async {
@@ -195,7 +175,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     private func runCardBrandTest(_ testCase: CardBrandTestCase) async {
         // Arrange
-        let viewModel = scenario(.success)
+        let (viewModel, _) = scenario(.success)
         viewModel.cardNumber = testCase.cardNumber
 
         // Assert
@@ -204,29 +184,71 @@ final class PaymentFormViewModelTests: XCTestCase {
             "Card brand should be \(testCase.expectedBrand) for case: \(testCase.name)"
         )
     }
-
-    private static func nextYearExpiryDate() -> String {
-        let calendar = Calendar.current
-        let nextYear = calendar.component(.year, from: Date()) + 1
-        return "12/\(String(nextYear).suffix(2))"
-    }
-
-    private static func lastYearExpiryDate() -> String {
-        let calendar = Calendar.current
-        let lastYear = calendar.component(.year, from: Date()) - 1
-        return "12/\(String(lastYear).suffix(2))"
-    }
 }
 
-private struct InvalidFormCase {
-    let name: String
-    let cardNumber: String
-    let expiryDate: String
-    let cvv: String
+private func nextYearExpiryDate() -> String {
+    let calendar = Calendar.current
+    let nextYear = calendar.component(.year, from: Date()) + 1
+    return "12/\(String(nextYear).suffix(2))"
 }
 
-private struct CardBrandTestCase {
-    let name: String
-    let cardNumber: String
-    let expectedBrand: CardBrand
+private func lastYearExpiryDate() -> String {
+    let calendar = Calendar.current
+    let lastYear = calendar.component(.year, from: Date()) - 1
+    return "12/\(String(lastYear).suffix(2))"
+}
+
+private enum MockScenario {
+    case success
+    case tokenApiFailure
+    case paymentApiFailure
+}
+
+private actor ScenarioController {
+    private var scenario: MockScenario
+
+    init(scenario: MockScenario) {
+        self.scenario = scenario
+    }
+
+    func setScenario(_ scenario: MockScenario) {
+        self.scenario = scenario
+    }
+
+    func getScenario() -> MockScenario {
+        scenario
+    }
+
+    func response(for request: URLRequest) -> (Data, URLResponse) {
+        let statusCode: Int
+        var data: Data?
+
+        if request.url?.path.contains("tokens") == true {
+            statusCode = scenario == .tokenApiFailure ? 500 : 200
+            if statusCode == 200 {
+                let dateFormatter = ISO8601DateFormatter()
+                dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                let futureDate = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
+                let expiresOn = dateFormatter.string(from: futureDate)
+                data = try? JSONEncoder().encode(CardTokenResponse(token: "card_tok_123", expiresOn: expiresOn))
+            }
+        } else {
+            statusCode = scenario == .paymentApiFailure ? 500 : 200
+            if statusCode == 200 {
+                data = try? JSONEncoder().encode(PaymentResponse(
+                    status: .pending,
+                    links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
+                ))
+            }
+        }
+
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: statusCode,
+            httpVersion: nil,
+            headerFields: nil
+        )!
+
+        return (data ?? Data(), response)
+    }
 }
