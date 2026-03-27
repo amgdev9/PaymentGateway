@@ -28,11 +28,11 @@ public struct PaymentsSDK {
             baseURL: config.baseURL,
             publicApiKey: config.publicApiKey,
             secretApiKey: config.secretApiKey,
-            session: urlSession()
+            networkClient: networkClient()
         )
     }
 
-    static func urlSession() -> URLSession {
-        .init(configuration: .default)
+    static func networkClient() -> NetworkClient {
+        .init(session: .shared)
     }
 }

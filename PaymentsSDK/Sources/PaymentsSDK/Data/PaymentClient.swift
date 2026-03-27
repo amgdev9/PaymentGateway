@@ -24,5 +24,5 @@ struct PaymentClient {
     let baseURL: String
     let publicApiKey: String
     let secretApiKey: String
-    let session: URLSession
+    let networkClient: NetworkClient
 }

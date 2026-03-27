@@ -6,6 +6,7 @@ enum MockScenario: String {
     case success
     case tokenApiFailure
     case paymentApiFailure
+    case tokenSuccessPaymentFailure
 }
 
 @MainActor
@@ -20,9 +21,6 @@ final class PaymentFormViewModelTests: XCTestCase {
 
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
-        configuration.httpAdditionalHeaders = [
-            "X-Mock-Scenario": mockScenario.rawValue
-        ]
         let mockSession = URLSession(configuration: configuration)
 
         let viewModel = PaymentFormViewModel(
@@ -34,12 +32,14 @@ final class PaymentFormViewModelTests: XCTestCase {
                 session: mockSession
             )
         )
+        
         return viewModel
     }
 
     func testPerformPaymentWithSuccessDeepLink() async {
         // Arrange
         let viewModel = scenario(.success)
+        
         let successDeepLink = URL(string: "paymentgateway:///payments/success")!
 
         // Act & Assert
@@ -113,6 +113,29 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.showErrorAlert, "showErrorAlert should be true on payment API failure")
         XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
+    }
+
+    func testPaymentTokenIsReusedWhenPaymentFails() async {
+        // Arrange
+        let viewModel = scenario(.paymentApiFailure)
+
+        viewModel.cardNumber = "4242 4242 4242 4242"
+        viewModel.expiryDate = Self.nextYearExpiryDate()
+        viewModel.cvv = "123"
+        let idempotencyKey = UUID().uuidString
+
+        // Act & Assert
+        await viewModel.performPayment(idempotencyKey: idempotencyKey)
+
+        XCTAssertTrue(viewModel.showErrorAlert, "First payment should fail")
+        XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set after failure")
+
+        viewModel.showErrorAlert = false
+
+        await viewModel.performPayment(idempotencyKey: idempotencyKey)
+
+        XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set after successful payment")
+        XCTAssertFalse(viewModel.showErrorAlert, "showErrorAlert should be false on success")
     }
 
     func testPerformPaymentNotCalledWhenFormInvalid() async {
