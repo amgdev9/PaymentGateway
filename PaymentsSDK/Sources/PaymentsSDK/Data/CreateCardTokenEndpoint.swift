@@ -18,7 +18,7 @@ struct CardTokenRequest: Codable {
 
 struct CardTokenResponse: Codable {
     let token: String
-    let expiresOn: Date
+    let expiresOn: String
 
     enum CodingKeys: String, CodingKey {
         case token
@@ -49,9 +49,11 @@ extension PaymentClient {
 
             let cardTokenResponse = try JSONDecoder().decode(CardTokenResponse.self, from: data)
 
+            let expiresOn = try parseDate(cardTokenResponse.expiresOn)
+
             return PaymentToken(
                 token: cardTokenResponse.token,
-                expiresOn: cardTokenResponse.expiresOn
+                expiresOn: expiresOn
             )
         } catch let error as PaymentClientError {
             throw error
@@ -60,5 +62,27 @@ extension PaymentClient {
         } catch {
             throw PaymentClientError.networkError(error)
         }
+    }
+
+    private func parseDate(_ dateString: String) throws -> Date {
+        let dateFormatter = ISO8601DateFormatter()
+        dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var expiresOn = dateFormatter.date(from: dateString)
+
+        if expiresOn == nil {
+            dateFormatter.formatOptions = [.withInternetDateTime]
+            expiresOn = dateFormatter.date(from: dateString)
+        }
+
+        guard let validExpiresOn = expiresOn else {
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(
+                    codingPath: [],
+                    debugDescription: "Invalid date format for expires_on"
+                )
+            )
+        }
+
+        return validExpiresOn
     }
 }

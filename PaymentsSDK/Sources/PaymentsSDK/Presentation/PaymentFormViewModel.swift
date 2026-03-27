@@ -18,6 +18,7 @@ final class PaymentFormViewModel: ObservableObject {
         MasterCardBrandValidator()
     ]
     private let fallbackCardBrandValidator = FallbackCardBrandValidator()
+    private var cachedPaymentToken: PaymentToken?
 
     private var successURL: String {
         "\(config.deepLinkScheme):///payments/success"
@@ -115,25 +116,12 @@ final class PaymentFormViewModel: ObservableObject {
             return
         }
 
-        let expiryParts = expiryDate.split(separator: "/")
-        let expiryMonth = Int(expiryParts[0]) ?? 1
-        let expiryYear = 2000 + (Int(expiryParts[1]) ?? 25)
-        let cvvValue = cvv
-
         do {
-            let tokenRequest = CardTokenRequest(
-                type: "card",
-                number: cleanedCardNumber,
-                expiryMonth: expiryMonth,
-                expiryYear: expiryYear,
-                cvv: cvvValue
-            )
-
-            let tokenResponse = try await paymentClient.createCardToken(request: tokenRequest)
+            let paymentToken = try await getOrCreatePaymentToken()
 
             let paymentResponse = try await paymentClient.createPayment(
                 params: .init(
-                    paymentToken: tokenResponse,
+                    paymentToken: paymentToken,
                     successURL: successURL,
                     failureURL: failureURL,
                     price: 60,
@@ -158,6 +146,28 @@ final class PaymentFormViewModel: ObservableObject {
         } catch {
             showErrorAlert = true
         }
+    }
+
+    private func getOrCreatePaymentToken() async throws -> PaymentToken {
+        if let cached = cachedPaymentToken, !cached.isExpired {
+            return cached
+        }
+
+        let expiryParts = expiryDate.split(separator: "/")
+        let expiryMonth = Int(expiryParts[0]) ?? 1
+        let expiryYear = 2000 + (Int(expiryParts[1]) ?? 25)
+
+        let tokenRequest = CardTokenRequest(
+            type: "card",
+            number: cleanedCardNumber,
+            expiryMonth: expiryMonth,
+            expiryYear: expiryYear,
+            cvv: cvv
+        )
+
+        let token = try await paymentClient.createCardToken(request: tokenRequest)
+        cachedPaymentToken = token
+        return token
     }
 
     func handleCustomURL(_ url: URL) {
