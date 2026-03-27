@@ -48,7 +48,7 @@ extension PaymentClient {
             }
 
             let cardTokenResponse = try JSONDecoder().decode(CardTokenResponse.self, from: data)
-            
+
             return PaymentToken(
                 token: cardTokenResponse.token,
                 expiresOn: cardTokenResponse.expiresOn

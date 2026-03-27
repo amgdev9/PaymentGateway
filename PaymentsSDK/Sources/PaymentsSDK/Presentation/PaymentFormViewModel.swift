@@ -110,7 +110,7 @@ final class PaymentFormViewModel: ObservableObject {
         cvv = String(filtered.prefix(4))
     }
 
-    func performPayment() async {
+    func performPayment(idempotencyKey: String) async {
         guard isFormValid else {
             return
         }
@@ -132,11 +132,14 @@ final class PaymentFormViewModel: ObservableObject {
             let tokenResponse = try await paymentClient.createCardToken(request: tokenRequest)
 
             let paymentResponse = try await paymentClient.createPayment(
-                token: tokenResponse.token,
-                successURL: successURL,
-                failureURL: failureURL,
-                price: 60,
-                currency: "GBP"
+                params: .init(
+                    paymentToken: tokenResponse,
+                    successURL: successURL,
+                    failureURL: failureURL,
+                    price: 60,
+                    currency: "GBP",
+                    idempotencyKey: idempotencyKey
+                )
             )
 
             if paymentResponse.status == .authorized {

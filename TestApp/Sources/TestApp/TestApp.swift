@@ -5,6 +5,7 @@ public struct ContentView: View {
     @State private var showPayment = false
     @State private var showResult = false
     @State private var isSuccess = false
+    @State private var idempotencyKey = ""
 
     public init() {}
 
@@ -27,6 +28,7 @@ public struct ContentView: View {
         .fullScreenCover(isPresented: $showPayment) {
             PaymentsSDK.formView(
                 config: appConfig.paymentConfig,
+                idempotencyKey: idempotencyKey,
                 onPaymentComplete: handlePaymentResult
             )
         }
@@ -63,7 +65,10 @@ public struct ContentView: View {
 
     private var startPaymentButton: some View {
         Button(
-            action: { showPayment = true },
+            action: {
+                idempotencyKey = UUID().uuidString
+                showPayment = true
+            },
             label: {
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.right.circle.fill")

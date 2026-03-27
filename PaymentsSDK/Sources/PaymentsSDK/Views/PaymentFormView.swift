@@ -12,14 +12,16 @@ public enum PaymentResult {
 
 public struct PaymentFormView: View {
     @StateObject private var viewModel: PaymentFormViewModel
-
+    private let idempotencyKey: String
     private let onPaymentComplete: (PaymentResult) -> Void
 
     init(
         viewModel: PaymentFormViewModel,
+        idempotencyKey: String,
         onPaymentComplete: @escaping (PaymentResult) -> Void
     ) {
         self.onPaymentComplete = onPaymentComplete
+        self.idempotencyKey = idempotencyKey
 
         _viewModel = StateObject(wrappedValue: viewModel)
     }
@@ -63,7 +65,7 @@ public struct PaymentFormView: View {
 
             PayButton(
                 isEnabled: viewModel.isFormValid,
-                onPress: viewModel.performPayment
+                onPress: { await viewModel.performPayment(idempotencyKey: idempotencyKey) }
             )
             .padding(.horizontal, 24)
             .padding(.bottom, 32)
@@ -264,6 +266,7 @@ private extension PaymentFormView {
                 baseURL: "https://test.api.sandbox.checkout.com",
                 deepLinkScheme: "paymentgateway")
         ),
+        idempotencyKey: UUID().uuidString,
         onPaymentComplete: { _ in }
     )
 }

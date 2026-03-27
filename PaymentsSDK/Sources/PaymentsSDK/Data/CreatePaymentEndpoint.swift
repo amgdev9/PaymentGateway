@@ -53,32 +53,36 @@ struct Redirect: Codable {
     let href: String
 }
 
+struct PaymentParams {
+    let paymentToken: PaymentToken
+    let successURL: String
+    let failureURL: String
+    let price: Int
+    let currency: String
+    let idempotencyKey: String
+}
+
 extension PaymentClient {
     func createPayment(
-        token: String,
-        successURL: String,
-        failureURL: String,
-        price: Int,
-        currency: String,
-        idempotencyKey: String = UUID().uuidString
+        params: PaymentParams
     ) async throws -> PaymentResponse {
         guard let url = URL(string: "\(baseURL)/payments") else {
             throw PaymentClientError.invalidURL
         }
 
         let paymentRequest = PaymentRequest(
-            source: PaymentSource(type: "token", token: token),
-            amount: price,
-            currency: currency,
+            source: PaymentSource(type: "token", token: params.paymentToken.token),
+            amount: params.price,
+            currency: params.currency,
             threeDS: ThreeDS(enabled: true),
-            successUrl: successURL,
-            failureUrl: failureURL
+            successUrl: params.successURL,
+            failureUrl: params.failureURL
         )
 
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("Bearer \(secretApiKey)", forHTTPHeaderField: "Authorization")
-        urlRequest.setValue(idempotencyKey, forHTTPHeaderField: "Cko-Idempotency-Key")
+        urlRequest.setValue(params.idempotencyKey, forHTTPHeaderField: "Cko-Idempotency-Key")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = try JSONEncoder().encode(paymentRequest)
 
