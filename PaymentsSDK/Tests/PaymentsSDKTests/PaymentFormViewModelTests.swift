@@ -4,7 +4,7 @@ import Combine
 
 @MainActor
 final class PaymentFormViewModelTests: XCTestCase {
-    private func scenario(_ mockScenario: MockScenario) -> (PaymentFormViewModel, ScenarioController) {
+    private func scenario(_ mockScenario: ScenarioController.Scenario) -> (PaymentFormViewModel, ScenarioController) {
         let config = PaymentConfig(
             publicApiKey: "pk_test_123",
             secretApiKey: "sk_test_456",
@@ -34,7 +34,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithSuccessDeepLink() async {
         // Arrange
-        let (viewModel, _) = scenario(.success)
+        let (viewModel, _) = scenario(.success(expectedPaymentToken: "expected_token"))
         let successDeepLink = URL(string: "paymentgateway:///payments/success")!
 
         // Act & Assert
@@ -56,7 +56,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithFailureDeepLink() async {
         // Arrange
-        let (viewModel, _) = scenario(.success)
+        let (viewModel, _) = scenario(.success(expectedPaymentToken: "expected_token"))
         let failureDeepLink = URL(string: "paymentgateway:///payments/fail")!
 
         viewModel.cardNumber = "4242 4242 4242 4242"
@@ -110,6 +110,33 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false on failure")
     }
 
+    func testPerformPaymentRetriesAndSucceedsUsingCachedToken() async {
+        // Arrange
+        let expectedPaymentToken = ScenarioController.defaultPaymentToken
+        let (viewModel, scenarioController) = scenario(.paymentApiFailure)
+
+        viewModel.cardNumber = "4242 4242 4242 4242"
+        viewModel.expiryDate = nextYearExpiryDate()
+        viewModel.cvv = "123"
+
+        let idempotencyKey = UUID().uuidString
+
+        // Act & Assert
+        await viewModel.performPayment(idempotencyKey: idempotencyKey)
+
+        XCTAssertTrue(viewModel.showErrorAlert, "showErrorAlert should be true on payment API failure")
+        XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
+
+        viewModel.showErrorAlert = false
+        await scenarioController.setScenario(.success(expectedPaymentToken: expectedPaymentToken))
+
+        await viewModel.performPayment(idempotencyKey: idempotencyKey)
+
+        XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set for 3DS redirect on retry")
+        XCTAssertFalse(viewModel.showErrorAlert, "showErrorAlert should be false on retry success")
+        XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false before deep link")
+    }
+
     private struct InvalidFormCase {
         let name: String
         let cardNumber: String
@@ -141,7 +168,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     private func runInvalidFormTest(_ testCase: InvalidFormCase) async {
         // Arrange
-        let (viewModel, _) = scenario(.success)
+        let (viewModel, _) = scenario(.success(expectedPaymentToken: "expected_token"))
 
         viewModel.cardNumber = testCase.cardNumber
         viewModel.expiryDate = testCase.expiryDate
@@ -175,7 +202,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     private func runCardBrandTest(_ testCase: CardBrandTestCase) async {
         // Arrange
-        let (viewModel, _) = scenario(.success)
+        let (viewModel, _) = scenario(.success(expectedPaymentToken: "expected_token"))
         viewModel.cardNumber = testCase.cardNumber
 
         // Assert
@@ -198,24 +225,26 @@ private func lastYearExpiryDate() -> String {
     return "12/\(String(lastYear).suffix(2))"
 }
 
-private enum MockScenario {
-    case success
-    case tokenApiFailure
-    case paymentApiFailure
-}
-
 private actor ScenarioController {
-    private var scenario: MockScenario
+    enum Scenario: Equatable {
+        case success(expectedPaymentToken: String)
+        case tokenApiFailure
+        case paymentApiFailure
+    }
 
-    init(scenario: MockScenario) {
+    static let defaultPaymentToken = "card_tok_123"
+
+    private var scenario: Scenario
+
+    init(scenario: Scenario) {
         self.scenario = scenario
     }
 
-    func setScenario(_ scenario: MockScenario) {
+    func setScenario(_ scenario: Scenario) {
         self.scenario = scenario
     }
 
-    func getScenario() -> MockScenario {
+    func getScenario() -> Scenario {
         scenario
     }
 
@@ -226,19 +255,35 @@ private actor ScenarioController {
         if request.url?.path.contains("tokens") == true {
             statusCode = scenario == .tokenApiFailure ? 500 : 200
             if statusCode == 200 {
+                let expectedToken: String
+                if case .success(let token) = scenario {
+                    expectedToken = token
+                } else {
+                    expectedToken = Self.defaultPaymentToken
+                }
                 let dateFormatter = ISO8601DateFormatter()
                 dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
                 let futureDate = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
                 let expiresOn = dateFormatter.string(from: futureDate)
-                data = try? JSONEncoder().encode(CardTokenResponse(token: "card_tok_123", expiresOn: expiresOn))
+                data = try? JSONEncoder().encode(CardTokenResponse(token: expectedToken, expiresOn: expiresOn))
             }
         } else {
-            statusCode = scenario == .paymentApiFailure ? 500 : 200
-            if statusCode == 200 {
-                data = try? JSONEncoder().encode(PaymentResponse(
-                    status: .pending,
-                    links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
-                ))
+            if case .success(let expectedToken) = scenario {
+                if let requestBody = request.httpBody,
+                   let json = try? JSONSerialization.jsonObject(with: requestBody) as? [String: Any],
+                   let source = json["source"] as? [String: Any],
+                   let token = source["token"] as? String,
+                   token == expectedToken {
+                    statusCode = 200
+                    data = try? JSONEncoder().encode(PaymentResponse(
+                        status: .pending,
+                        links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
+                    ))
+                } else {
+                    statusCode = 401
+                }
+            } else {
+                statusCode = 500
             }
         }
 
