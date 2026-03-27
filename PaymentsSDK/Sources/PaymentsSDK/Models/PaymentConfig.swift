@@ -5,7 +5,7 @@
 /// - Parameter baseURL: The base URL for the payment API.
 /// - Parameter deepLinkScheme: The URL scheme for deep linking after payment
 ///   completion. Must be configured in Xcode - supports custom schemes and universal links.
-public struct PaymentConfig {
+public struct PaymentConfig: Sendable {
     public let publicApiKey: String
     public let secretApiKey: String
     public let baseURL: String

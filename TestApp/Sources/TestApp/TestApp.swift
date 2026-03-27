@@ -26,12 +26,7 @@ public struct ContentView: View {
         }
         .fullScreenCover(isPresented: $showPayment) {
             PaymentsSDK.formView(
-                config: .init(
-                    publicApiKey: "pk_sbox_gnrjo6pl5azfmgdnrfrbbejo7ev",
-                    secretApiKey: "sk_sbox_bvzfhwhivsgi33smfjjeb6t64i4",
-                    baseURL: "https://khiiqvnx.api.sandbox.checkout.com",
-                    deepLinkScheme: "paymentgateway"
-                ),
+                config: appConfig.paymentConfig,
                 onPaymentComplete: handlePaymentResult
             )
         }
