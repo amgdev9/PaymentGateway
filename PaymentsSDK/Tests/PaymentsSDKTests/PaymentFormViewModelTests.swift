@@ -3,6 +3,7 @@ import XCTest
 import Combine
 
 @MainActor
+// swiftlint:disable:next type_body_length
 final class PaymentFormViewModelTests: XCTestCase {
     var testHarness: TestHarness!
     var viewModel: PaymentFormViewModel!
@@ -173,22 +174,18 @@ final class PaymentFormViewModelTests: XCTestCase {
         ]
 
         for testCase in testCases {
-            await runInvalidFormTest(testCase)
+            // Arrange
+            viewModel.cardNumber = testCase.cardNumber
+            viewModel.expiryDate = testCase.expiryDate
+            viewModel.cvv = testCase.cvv
+
+            // Act
+            await viewModel.performPayment(idempotencyKey: UUID().uuidString)
+
+            // Assert
+            XCTAssertFalse(viewModel.isFormValid, "Form should be invalid for case: \(testCase.name)")
+            XCTAssertNil(viewModel.browserUrl, "browserUrl should be nil for case: \(testCase.name)")
         }
-    }
-
-    private func runInvalidFormTest(_ testCase: InvalidFormCase) async {
-        // Arrange
-        viewModel.cardNumber = testCase.cardNumber
-        viewModel.expiryDate = testCase.expiryDate
-        viewModel.cvv = testCase.cvv
-
-        // Act
-        await viewModel.performPayment(idempotencyKey: UUID().uuidString)
-
-        // Assert
-        XCTAssertFalse(viewModel.isFormValid, "Form should be invalid for case: \(testCase.name)")
-        XCTAssertNil(viewModel.browserUrl, "browserUrl should be nil for case: \(testCase.name)")
     }
 
     private struct CardBrandTestCase {
@@ -197,27 +194,81 @@ final class PaymentFormViewModelTests: XCTestCase {
         let expectedBrand: CardBrand
     }
 
+    // swiftlint:disable:next function_body_length
     func testCardBrandDetection() async {
         let testCases: [CardBrandTestCase] = [
-            CardBrandTestCase(name: "visa", cardNumber: "4242 4242 4242 4242", expectedBrand: .visa),
-            CardBrandTestCase(name: "mastercard", cardNumber: "5555 5555 5555 4444", expectedBrand: .mastercard),
-            CardBrandTestCase(name: "unknown", cardNumber: "1234 5678 9012 3456", expectedBrand: .unknown)
+            CardBrandTestCase(
+                name: "visa_4prefix",
+                cardNumber: "4242 4242 4242 4242",
+                expectedBrand: .visa
+            ),
+            CardBrandTestCase(
+                name: "visa_4prefix_alt",
+                cardNumber: "4111 1111 1111 1111",
+                expectedBrand: .visa
+            ),
+            CardBrandTestCase(
+                name: "mastercard_51prefix",
+                cardNumber: "5111 1111 1111 1111",
+                expectedBrand: .mastercard
+            ),
+            CardBrandTestCase(
+                name: "mastercard_52prefix",
+                cardNumber: "5222 2222 2222 2222",
+                expectedBrand: .mastercard
+            ),
+            CardBrandTestCase(
+                name: "mastercard_53prefix",
+                cardNumber: "5333 3333 3333 3333",
+                expectedBrand: .mastercard
+            ),
+            CardBrandTestCase(
+                name: "mastercard_54prefix",
+                cardNumber: "5444 4444 4444 4444",
+                expectedBrand: .mastercard
+            ),
+            CardBrandTestCase(
+                name: "mastercard_55prefix",
+                cardNumber: "5555 5555 5555 5555",
+                expectedBrand: .mastercard
+            ),
+            CardBrandTestCase(
+                name: "mastercard_2221prefix",
+                cardNumber: "2221 0000 0000 0000",
+                expectedBrand: .mastercard
+            ),
+            CardBrandTestCase(
+                name: "mastercard_2720prefix",
+                cardNumber: "2720 9999 9999 9999",
+                expectedBrand: .mastercard
+            ),
+            CardBrandTestCase(
+                name: "unknown",
+                cardNumber: "1234 5678 9012 3456",
+                expectedBrand: .unknown
+            ),
+            CardBrandTestCase(
+                name: "amex",
+                cardNumber: "3782 822463 10005",
+                expectedBrand: .unknown
+            ),
+            CardBrandTestCase(
+                name: "discover",
+                cardNumber: "6011 1111 1111 1117",
+                expectedBrand: .unknown
+            )
         ]
 
         for testCase in testCases {
-            await runCardBrandTest(testCase)
+            // Arrange
+            viewModel.cardNumber = testCase.cardNumber
+
+            // Assert
+            XCTAssertEqual(
+                viewModel.cardBrand, testCase.expectedBrand,
+                "Card brand should be \(testCase.expectedBrand) for case: \(testCase.name)"
+            )
         }
-    }
-
-    private func runCardBrandTest(_ testCase: CardBrandTestCase) async {
-        // Arrange
-        viewModel.cardNumber = testCase.cardNumber
-
-        // Assert
-        XCTAssertEqual(
-            viewModel.cardBrand, testCase.expectedBrand,
-            "Card brand should be \(testCase.expectedBrand) for case: \(testCase.name)"
-        )
     }
 
     private struct InputBoundaryTestCase {
