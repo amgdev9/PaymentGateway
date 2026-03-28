@@ -4,37 +4,16 @@ import Combine
 
 @MainActor
 final class PaymentFormViewModelTests: XCTestCase {
-    private func scenario(_ mockScenario: ScenarioController.Scenario) -> (PaymentFormViewModel, ScenarioController) {
-        let config = PaymentConfig(
-            publicApiKey: "pk_test_123",
-            secretApiKey: "sk_test_456",
-            baseURL: "https://api.test.com",
-            deepLinkScheme: "paymentgateway"
-        )
+    var testHarness: TestHarness!
+    var viewModel: PaymentFormViewModel!
 
-        let scenarioController = ScenarioController(scenario: mockScenario)
-
-        let interceptor: RequestInterceptor = { request in
-            let (data, response) = await scenarioController.response(for: request)
-            return (data, response)
-        }
-
-        let viewModel = PaymentFormViewModel(
-            config: config,
-            paymentClient: .init(
-                baseURL: config.baseURL,
-                publicApiKey: config.publicApiKey,
-                secretApiKey: config.secretApiKey,
-                networkClient: .init(session: .init(configuration: .ephemeral), interceptors: [interceptor])
-            )
-        )
-
-        return (viewModel, scenarioController)
+    override func setUp() async throws {
+        testHarness = TestHarness()
+        viewModel = testHarness.formViewModel()
     }
 
     func testPerformPaymentWithSuccessDeepLink() async {
         // Arrange
-        let (viewModel, _) = scenario(.success(expectedPaymentToken: "expected_token"))
         let successDeepLink = URL(string: "paymentgateway:///payments/success")!
 
         // Act & Assert
@@ -56,7 +35,6 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithFailureDeepLink() async {
         // Arrange
-        let (viewModel, _) = scenario(.success(expectedPaymentToken: "expected_token"))
         let failureDeepLink = URL(string: "paymentgateway:///payments/fail")!
 
         viewModel.cardNumber = "4242 4242 4242 4242"
@@ -78,7 +56,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithTokenApiFailure() async {
         // Arrange
-        let (viewModel, _) = scenario(.tokenApiFailure)
+        testHarness.mockNetworkClient.isTokenEndpointAvailable = false
 
         // Act
         viewModel.cardNumber = "4242 4242 4242 4242"
@@ -95,7 +73,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentWithPaymentApiFailure() async {
         // Arrange
-        let (viewModel, _) = scenario(.paymentApiFailure)
+        testHarness.mockNetworkClient.isPaymentEndpointAvailable = false
 
         // Act
         viewModel.cardNumber = "4242 4242 4242 4242"
@@ -112,8 +90,7 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     func testPerformPaymentRetriesAndSucceedsUsingCachedToken() async {
         // Arrange
-        let expectedPaymentToken = ScenarioController.defaultPaymentToken
-        let (viewModel, scenarioController) = scenario(.paymentApiFailure)
+        testHarness.mockNetworkClient.isPaymentEndpointAvailable = false
 
         viewModel.cardNumber = "4242 4242 4242 4242"
         viewModel.expiryDate = nextYearExpiryDate()
@@ -128,7 +105,8 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
 
         viewModel.showErrorAlert = false
-        await scenarioController.setScenario(.success(expectedPaymentToken: expectedPaymentToken))
+        testHarness.mockNetworkClient.isTokenEndpointAvailable = false  // It shouldn't be called now
+        testHarness.mockNetworkClient.isPaymentEndpointAvailable = true
 
         await viewModel.performPayment(idempotencyKey: idempotencyKey)
 
@@ -168,8 +146,6 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     private func runInvalidFormTest(_ testCase: InvalidFormCase) async {
         // Arrange
-        let (viewModel, _) = scenario(.success(expectedPaymentToken: "expected_token"))
-
         viewModel.cardNumber = testCase.cardNumber
         viewModel.expiryDate = testCase.expiryDate
         viewModel.cvv = testCase.cvv
@@ -202,7 +178,6 @@ final class PaymentFormViewModelTests: XCTestCase {
 
     private func runCardBrandTest(_ testCase: CardBrandTestCase) async {
         // Arrange
-        let (viewModel, _) = scenario(.success(expectedPaymentToken: "expected_token"))
         viewModel.cardNumber = testCase.cardNumber
 
         // Assert
@@ -223,77 +198,4 @@ private func lastYearExpiryDate() -> String {
     let calendar = Calendar.current
     let lastYear = calendar.component(.year, from: Date()) - 1
     return "12/\(String(lastYear).suffix(2))"
-}
-
-private actor ScenarioController {
-    enum Scenario: Equatable {
-        case success(expectedPaymentToken: String)
-        case tokenApiFailure
-        case paymentApiFailure
-    }
-
-    static let defaultPaymentToken = "card_tok_123"
-
-    private var scenario: Scenario
-
-    init(scenario: Scenario) {
-        self.scenario = scenario
-    }
-
-    func setScenario(_ scenario: Scenario) {
-        self.scenario = scenario
-    }
-
-    func getScenario() -> Scenario {
-        scenario
-    }
-
-    func response(for request: URLRequest) -> (Data, URLResponse) {
-        let statusCode: Int
-        var data: Data?
-
-        if request.url?.path.contains("tokens") == true {
-            statusCode = scenario == .tokenApiFailure ? 500 : 200
-            if statusCode == 200 {
-                let expectedToken: String
-                if case .success(let token) = scenario {
-                    expectedToken = token
-                } else {
-                    expectedToken = Self.defaultPaymentToken
-                }
-                let dateFormatter = ISO8601DateFormatter()
-                dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                let futureDate = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
-                let expiresOn = dateFormatter.string(from: futureDate)
-                data = try? JSONEncoder().encode(CardTokenResponse(token: expectedToken, expiresOn: expiresOn))
-            }
-        } else {
-            if case .success(let expectedToken) = scenario {
-                if let requestBody = request.httpBody,
-                   let json = try? JSONSerialization.jsonObject(with: requestBody) as? [String: Any],
-                   let source = json["source"] as? [String: Any],
-                   let token = source["token"] as? String,
-                   token == expectedToken {
-                    statusCode = 200
-                    data = try? JSONEncoder().encode(PaymentResponse(
-                        status: .pending,
-                        links: Links(redirect: Redirect(href: "https://3ds.example.com/auth"))
-                    ))
-                } else {
-                    statusCode = 401
-                }
-            } else {
-                statusCode = 500
-            }
-        }
-
-        let response = HTTPURLResponse(
-            url: request.url!,
-            statusCode: statusCode,
-            httpVersion: nil,
-            headerFields: nil
-        )!
-
-        return (data ?? Data(), response)
-    }
 }

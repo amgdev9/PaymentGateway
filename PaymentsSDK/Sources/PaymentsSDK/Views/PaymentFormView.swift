@@ -259,14 +259,12 @@ private extension PaymentFormView {
 
 #Preview {
     PaymentFormView(
-        viewModel: PaymentsSDK.formViewModel(
-            config: .init(
-                publicApiKey: "pk_sbox_test",
-                secretApiKey: "sk_sbox_test",
-                baseURL: "https://test.api.sandbox.checkout.com",
-                deepLinkScheme: "paymentgateway")
-        ),
+        viewModel: PaymentsSDK(config: .init(
+            publicApiKey: "pk_sbox_test",
+            secretApiKey: "sk_sbox_test",
+            baseURL: "https://test.api.sandbox.checkout.com",
+            deepLinkScheme: "paymentgateway")
+        ).formViewModel(),
         idempotencyKey: UUID().uuidString,
-        onPaymentComplete: { _ in }
-    )
+        onPaymentComplete: { _ in })
 }

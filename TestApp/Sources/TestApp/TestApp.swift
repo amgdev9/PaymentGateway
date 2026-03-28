@@ -7,6 +7,8 @@ public struct ContentView: View {
     @State private var isSuccess = false
     @State private var idempotencyKey = ""
 
+    private let paymentsSDK = PaymentsSDK(config: appConfig.paymentConfig)
+
     public init() {}
 
     public var body: some View {
@@ -26,8 +28,7 @@ public struct ContentView: View {
             resultOverlay
         }
         .fullScreenCover(isPresented: $showPayment) {
-            PaymentsSDK.formView(
-                config: appConfig.paymentConfig,
+            paymentsSDK.formView(
                 idempotencyKey: idempotencyKey,
                 onPaymentComplete: handlePaymentResult
             )
