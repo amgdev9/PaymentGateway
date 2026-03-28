@@ -115,6 +115,39 @@ final class PaymentFormViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false before deep link")
     }
 
+    func testPerformPaymentRetriesAndRenewExpiredToken() async {
+        // Arrange
+        testHarness.mockNetworkClient.isPaymentEndpointAvailable = false
+        testHarness.mockNetworkClient.tokenExpiryDate = Calendar.current.date(byAdding: .day, value: -1, to: Date())
+
+        viewModel.cardNumber = "4242 4242 4242 4242"
+        viewModel.expiryDate = nextYearExpiryDate()
+        viewModel.cvv = "123"
+
+        let idempotencyKey = UUID().uuidString
+
+        // Act & Assert
+        await viewModel.performPayment(idempotencyKey: idempotencyKey)
+
+        XCTAssertTrue(viewModel.showErrorAlert, "showErrorAlert should be true on payment API failure")
+        XCTAssertNil(viewModel.browserUrl, "browserUrl should not be set on failure")
+
+        viewModel.showErrorAlert = false
+        testHarness.mockNetworkClient.tokenExpiryDate = Calendar.current.date(byAdding: .year, value: 1, to: Date())
+        testHarness.mockNetworkClient.expectedPaymentToken = "newRenewedToken"
+        testHarness.mockNetworkClient.isPaymentEndpointAvailable = true
+
+        await viewModel.performPayment(idempotencyKey: idempotencyKey)
+
+        XCTAssertNotNil(viewModel.browserUrl, "browserUrl should be set for 3DS redirect on retry")
+        XCTAssertFalse(viewModel.showErrorAlert, "showErrorAlert should be false on retry success")
+        XCTAssertFalse(viewModel.showSuccessSheet, "showSuccessSheet should be false before deep link")
+        XCTAssertEqual(
+            testHarness.mockNetworkClient.expectedPaymentToken, "newRenewedToken",
+            "Token should be renewed with new value"
+        )
+    }
+
     private struct InvalidFormCase {
         let name: String
         let cardNumber: String

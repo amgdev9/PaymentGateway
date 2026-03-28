@@ -23,6 +23,7 @@ final class TestHarness: PaymentsSDK {
 @MainActor
 final class MockNetworkClient: NetworkClient {
     var expectedPaymentToken = "expectedPaymentToken"
+    var tokenExpiryDate = Calendar.current.date(byAdding: .year, value: 1, to: Date())
     var isTokenEndpointAvailable = true
     var isPaymentEndpointAvailable = true
 
@@ -35,8 +36,7 @@ final class MockNetworkClient: NetworkClient {
             if statusCode == 200 {
                 let dateFormatter = ISO8601DateFormatter()
                 dateFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                let futureDate = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
-                let expiresOn = dateFormatter.string(from: futureDate)
+                let expiresOn = dateFormatter.string(from: tokenExpiryDate ?? .init())
                 data = try? JSONEncoder().encode(CardTokenResponse(token: expectedPaymentToken, expiresOn: expiresOn))
             }
         } else {
