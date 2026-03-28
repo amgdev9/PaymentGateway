@@ -219,6 +219,84 @@ final class PaymentFormViewModelTests: XCTestCase {
             "Card brand should be \(testCase.expectedBrand) for case: \(testCase.name)"
         )
     }
+
+    private struct InputBoundaryTestCase {
+        let name: String
+        let input: String
+        let expectedOutput: String
+    }
+
+    func testCardNumberInputBoundaries() async {
+        let testCases: [InputBoundaryTestCase] = [
+            InputBoundaryTestCase(
+                name: "max16Digits",
+                input: "42424242424242421234",
+                expectedOutput: "4242 4242 4242 4242"
+            ),
+            InputBoundaryTestCase(
+                name: "exact16Digits",
+                input: "4242424242424242",
+                expectedOutput: "4242 4242 4242 4242"
+            ),
+            InputBoundaryTestCase(name: "lessThan16Digits", input: "424242424242", expectedOutput: "4242 4242 4242"),
+            InputBoundaryTestCase(
+                name: "withSpaces",
+                input: "4242 4242 4242 4242",
+                expectedOutput: "4242 4242 4242 4242"
+            ),
+            InputBoundaryTestCase(name: "emptyInput", input: "", expectedOutput: "")
+        ]
+
+        for testCase in testCases {
+            viewModel.cardNumber = testCase.input
+            viewModel.formatCardNumber()
+            XCTAssertEqual(
+                viewModel.cardNumber, testCase.expectedOutput,
+                "Card number should be \(testCase.expectedOutput) for case: \(testCase.name)"
+            )
+        }
+    }
+
+    func testExpiryDateInputBoundaries() async {
+        let testCases: [InputBoundaryTestCase] = [
+            InputBoundaryTestCase(name: "max4Digits", input: "122525", expectedOutput: "12/25"),
+            InputBoundaryTestCase(name: "exact4Digits", input: "1225", expectedOutput: "12/25"),
+            InputBoundaryTestCase(name: "lessThan4Digits", input: "125", expectedOutput: "12/5"),
+            InputBoundaryTestCase(name: "withSlash", input: "12/25", expectedOutput: "12/25"),
+            InputBoundaryTestCase(name: "withLetters", input: "12ab", expectedOutput: "12/"),
+            InputBoundaryTestCase(name: "withSpecialChars", input: "12!!", expectedOutput: "12/"),
+            InputBoundaryTestCase(name: "emptyInput", input: "", expectedOutput: "")
+        ]
+
+        for testCase in testCases {
+            viewModel.expiryDate = testCase.input
+            viewModel.formatExpiryDate()
+            XCTAssertEqual(
+                viewModel.expiryDate, testCase.expectedOutput,
+                "Expiry date should be \(testCase.expectedOutput) for case: \(testCase.name)"
+            )
+        }
+    }
+
+    func testCVVInputBoundaries() async {
+        let testCases: [InputBoundaryTestCase] = [
+            InputBoundaryTestCase(name: "max4Digits", input: "12345", expectedOutput: "1234"),
+            InputBoundaryTestCase(name: "exact4Digits", input: "1234", expectedOutput: "1234"),
+            InputBoundaryTestCase(name: "exact3Digits", input: "123", expectedOutput: "123"),
+            InputBoundaryTestCase(name: "withLetters", input: "12ab", expectedOutput: "12"),
+            InputBoundaryTestCase(name: "withSpecialChars", input: "12!@", expectedOutput: "12"),
+            InputBoundaryTestCase(name: "emptyInput", input: "", expectedOutput: "")
+        ]
+
+        for testCase in testCases {
+            viewModel.cvv = testCase.input
+            viewModel.formatCVV()
+            XCTAssertEqual(
+                viewModel.cvv, testCase.expectedOutput,
+                "CVV should be \(testCase.expectedOutput) for case: \(testCase.name)"
+            )
+        }
+    }
 }
 
 private func nextYearExpiryDate() -> String {
